@@ -42,6 +42,17 @@
   #list,#cats,#byCat,#byCard,#bySrc,#bills{display:block;overflow-x:auto}
   #list tbody,#byCat tbody,#byCard tbody,#bySrc tbody,#bills tbody{display:table;width:100%}
   #bills button{padding:5px 10px}
+  #goals{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px}
+  .goal .top>*{min-width:0}
+  .goal{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px}
+  .goal .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+  .goal .pct{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+  .goal .track{height:10px;background:var(--line);border-radius:5px;overflow:hidden}
+  .goal .fill{height:100%;background:var(--acc);border-radius:5px}
+  .goal .btns{display:flex;gap:6px;margin-top:4px}
+  .goal .btns button{padding:6px 10px}
+  .goal.done{border-color:#bfe5cf;background:#f3fbf6}
+  .goal.done .fill{background:var(--green)}
   @media(max-width:600px){
     #billWarn{margin:10px 10px 0!important;flex-wrap:wrap}
     /* Telefonda har bir to'lov — karta: nomi va summa yonma-yon, tugmalar pastda */
@@ -123,6 +134,20 @@
     <div id="billSum" class="mut" style="margin-bottom:6px"></div>
     <table id="bills"></table>
     <div class="mut" style="margin-top:8px">"To'landi" ni bossangiz, to'lov shu oyning xarajatlariga yoziladi. Eslatma vosita ochilganda ko'rinadi; vosita yopiq bo'lganda ham telefoningiz eslatishi uchun 📅 tugmasi bilan to'lovni Google Kalendarga qo'shing.</div>
+  </section>
+
+  <section class="wide" id="goalSec">
+    <h2>🎯 Jamg'arma maqsadlari</h2>
+    <div class="row">
+      <div><label for="gName">Maqsad</label><input id="gName" placeholder="masalan Mashina, Ta'til, Zaxira fond"></div>
+      <div><label for="gTarget">Kerakli summa (so'm)</label><input type="number" id="gTarget" min="0" step="100000"></div>
+      <div><label for="gDeadline">Muddat (ixtiyoriy)</label><input type="month" id="gDeadline"></div>
+      <div><label for="gStart">Hozir bor summa (ixtiyoriy)</label><input type="number" id="gStart" min="0" step="10000" placeholder="0"></div>
+      <div><button id="addGoal">Qo'shish</button></div>
+    </div>
+    <div id="goalSum" class="mut" style="margin-bottom:8px"></div>
+    <div id="goals"></div>
+    <div class="mut" style="margin-top:8px">Jamg'armaga qo'yilgan pul xarajat hisoblanmaydi — u balans ostida "jamg'armaga o'tkazildi" bo'lib ko'rinadi.</div>
   </section>
 
   <section class="wide" id="chartSec">
@@ -406,6 +431,83 @@ function calLink(b){
   const p = new URLSearchParams({action:"TEMPLATE", text:`💳 ${b.name} — ${fmt(b.amt)}`, dates:`${s}/${en}`, recur:rule, details:"Oylik to'lov eslatmasi (Xarajatlar vositasi)"});
   return "https://calendar.google.com/calendar/render?" + p.toString();
 }
+// ===== Jamg'arma maqsadlari =====
+if (!S.goals) S.goals = [];
+if (!S.contrib) S.contrib = [];                 // {id, goal, date, amt (yechishda manfiy), note}
+const goalSaved = id => S.contrib.filter(c=>c.goal===id).reduce((s,c)=>s+c.amt, 0);
+const monthsBetween = (fromYm, toYm) => { const [a,b] = fromYm.split("-").map(Number), [c,d] = toYm.split("-").map(Number); return (c-a)*12 + (d-b); };
+$("addGoal").onclick = ()=>{
+  const name = $("gName").value.trim(), target = parseFloat($("gTarget").value), start = parseFloat($("gStart").value)||0;
+  if (!name) return alert("Maqsad nomini kiriting.");
+  if (!(target>0)) return alert("Kerakli summani kiriting.");
+  const dl = $("gDeadline").value;
+  if (dl && dl < today.slice(0,7)) return alert("Muddat o'tib ketgan oy bo'lmasin.");
+  const g = {id:uid(), name, target, deadline:dl||"", created:today};
+  S.goals.push(g);
+  if (start > 0) S.contrib.push({id:uid(), goal:g.id, date:today, amt:start, note:"Boshlang'ich summa", init:true});   // oylik hisobga kirmaydi
+  $("gName").value = $("gTarget").value = $("gDeadline").value = $("gStart").value = "";
+  save(); render();
+};
+window.goalMove = (id, sign)=>{
+  const g = S.goals.find(x=>x.id===id), saved = goalSaved(id);
+  const v = prompt(sign>0 ? `"${g.name}" — qancha qo'yasiz?` : `"${g.name}" dan qancha yechib olasiz? (bor: ${fmt(saved)})`, "");
+  if (v === null) return;
+  const amt = parseFloat(String(v).replace(/\s/g,"").replace(",","."));
+  if (!(amt>0)) return alert("Summa noto'g'ri.");
+  if (sign<0 && amt > saved) return alert(`Jamg'armada faqat ${fmt(saved)} bor.`);
+  S.contrib.push({id:uid(), goal:id, date:today, amt:sign*amt, note:""});
+  save(); render();
+  if (sign>0 && saved < g.target && saved+amt >= g.target) alert(`🎉 Tabriklayman! "${g.name}" maqsadiga yetdingiz!`);
+};
+window.delGoal = id=>{
+  const g = S.goals.find(x=>x.id===id), saved = goalSaved(id);
+  if (!confirm(`"${g.name}" maqsadi o'chirilsinmi?` + (saved ? ` Unda ${fmt(saved)} hisoblangan — bu yozuvlar ham o'chadi.` : ""))) return;
+  S.contrib.filter(c=>c.goal===id).forEach(c=>tomb(c.id));
+  S.contrib = S.contrib.filter(c=>c.goal!==id);
+  S.goals = S.goals.filter(x=>x.id!==id); tomb(id);
+  save(); render();
+};
+window.goalHistory = id=>{
+  const rows = S.contrib.filter(c=>c.goal===id).sort((a,b)=>b.date.localeCompare(a.date));
+  alert(rows.length ? rows.map(c=>`${c.date}   ${c.amt>0?"+":"−"}${fmt(Math.abs(c.amt))}${c.note?"  ("+c.note+")":""}`).join("\n") : "Hali harakat yo'q.");
+};
+function renderGoals(){
+  const cur = today.slice(0,7);
+  if (!S.goals.length){
+    $("goals").innerHTML = `<div class="mut">Hali maqsad yo'q — masalan "Zaxira fond: 3 oylik xarajat" yoki "Ta'til: 10 mln, iyulgacha" qo'shing.</div>`;
+    $("goalSum").textContent = ""; return;
+  }
+  const list = [...S.goals].sort((a,b)=>(goalSaved(a.id)>=a.target)-(goalSaved(b.id)>=b.target) || (a.deadline||"9999").localeCompare(b.deadline||"9999"));
+  $("goals").innerHTML = list.map(g=>{
+    const saved = goalSaved(g.id), left = Math.max(0, g.target-saved), p = Math.min(100, saved/g.target*100), done = saved >= g.target;
+    const thisMonth = S.contrib.filter(c=>c.goal===g.id && !c.init && c.date.startsWith(cur)).reduce((s,c)=>s+c.amt,0);
+    let plan = "";
+    if (done) plan = `<span style="color:var(--green)">🎉 Maqsadga yetildi!</span>`;
+    else if (g.deadline){
+      const m = monthsBetween(cur, g.deadline) + 1;   // joriy oy ham hisobga kiradi
+      const [dy,dm] = g.deadline.split("-");
+      const need = left / m;
+      const ok = thisMonth >= need;
+      plan = `Muddat: ${OYLAR_TO[+dm-1]} ${dy} · ${m} oy qoldi<br>Oyiga <b>${fmt(need)}</b> qo'yish kerak · bu oy: <span style="color:${ok?"var(--green)":"inherit"}">${thisMonth>0?fmt(thisMonth):"hali yo'q"}${ok?" ✓":""}</span>`;
+    } else plan = `Bu oy qo'yildi: ${thisMonth>0?fmt(thisMonth):"hali yo'q"}`;
+    return `<div class="goal${done?" done":""}">
+      <div class="top"><b>${esc(g.name)}</b><span class="pct">${Math.floor(p)}%</span></div>
+      <div class="track" role="progressbar" aria-valuenow="${Math.floor(p)}" aria-valuemin="0" aria-valuemax="100"><div class="fill" style="width:${p.toFixed(1)}%"></div></div>
+      <div class="top" style="font-variant-numeric:tabular-nums"><span>${fmt(saved)}</span><span class="mut">/ ${fmt(g.target)}</span></div>
+      ${done ? "" : `<div class="mut">Qoldi: ${fmt(left)}</div>`}
+      <div class="mut" style="color:var(--ink)">${plan}</div>
+      <div class="btns">
+        <button onclick="goalMove('${g.id}',1)" style="background:var(--green);border-color:var(--green)">+ Qo'yish</button>
+        <button class="ghost" onclick="goalMove('${g.id}',-1)">− Yechish</button>
+        <button class="ghost" onclick="goalHistory('${g.id}')" title="Harakatlar tarixi">📜</button>
+        <button class="x" onclick="delGoal('${g.id}')" title="O'chirish" style="margin-left:auto">✕</button>
+      </div></div>`;
+  }).join("");
+  const totSaved = S.goals.reduce((s,g)=>s+goalSaved(g.id),0), totTarget = S.goals.reduce((s,g)=>s+g.target,0);
+  const ym = $("month").value, monthIn = S.contrib.filter(c=>!c.init && c.date.startsWith(ym)).reduce((s,c)=>s+c.amt,0);
+  $("goalSum").innerHTML = `Jami jamg'arilgan: <b>${fmt(totSaved)}</b> / ${fmt(totTarget)} · tanlangan oyda: <b>${monthIn>=0?"+":"−"}${fmt(Math.abs(monthIn))}</b>`;
+}
+
 function renderBills(){
   const ym = $("month").value;
   const opts = (id, html) => { const v = $(id).value; $(id).innerHTML = html; if ([...$(id).options].some(o=>o.value===v)) $(id).value = v; };
@@ -532,7 +634,7 @@ function applyBackup(j){
   const when = j.created ? new Date(j.created).toLocaleString("ru-RU") : "noma'lum vaqt";
   if (!confirm(`Zaxira nusxa: ${when}\n${d.exp.length} ta xarajat, ${(d.inc||[]).length} ta daromad, ${d.cards.length} ta karta.\n\nHozirgi barcha ma'lumotlar shu nusxa bilan ALMASHTIRILADI. Davom etilsinmi?`)) return;
   Object.keys(S).forEach(k=>delete S[k]);
-  Object.assign(S, {cards:[], exp:[], inc:[], bills:[], paid:{}, budget:0, limits:{}}, d);
+  Object.assign(S, {cards:[], exp:[], inc:[], bills:[], paid:{}, goals:[], contrib:[], budget:0, limits:{}}, d);
   if (!S.cats) S.cats = CATS.filter(c=>c!=="Boshqa").map(name=>({name, kw:KEYWORDS[name]||[]}));
   S.lastBackup = j.created || S.lastBackup;
   save(true); localStorage.setItem("xarajat_dirty","1");
@@ -636,6 +738,9 @@ function mergeData(L, R, localWins){
   out.inc = byId(L.inc||[], R.inc||[]);
   out.bills = byId(L.bills||[], R.bills||[]);
   out.paid = {...(L.paid||{}), ...(R.paid||{})};
+  out.goals = byId(L.goals||[], R.goals||[]);
+  const gids = new Set(out.goals.map(g=>g.id));
+  out.contrib = byId(L.contrib||[], R.contrib||[]).filter(c=>gids.has(c.goal));
   const eids = new Set(out.exp.map(x=>x.id)), bids = new Set(out.bills.map(b=>b.id));
   Object.keys(out.paid).forEach(k=>{ if (!eids.has(out.paid[k]) || !bids.has(k.split("|")[0])) delete out.paid[k]; });
   const cm = new Map(); [...(L.cats||[]), ...(R.cats||[])].forEach(c=>cm.set(c.name, c));
@@ -662,7 +767,7 @@ async function driveSync(){
       const j = await gfetch(`https://www.googleapis.com/drive/v3/files/${remote.id}?alt=media`).then(r=>r.json());
       if (j && j.app==="xarajatlar" && j.data){
         const merged = mergeData(JSON.parse(JSON.stringify(S)), j.data, dirty);
-        Object.keys(S).forEach(k=>delete S[k]); Object.assign(S, {cards:[], exp:[], inc:[], bills:[], paid:{}, budget:0, limits:{}}, merged);
+        Object.keys(S).forEach(k=>delete S[k]); Object.assign(S, {cards:[], exp:[], inc:[], bills:[], paid:{}, goals:[], contrib:[], budget:0, limits:{}}, merged);
         if (!S.cats) S.cats = CATS.filter(c=>c!=="Boshqa").map(name=>({name, kw:KEYWORDS[name]||[]}));
         $("budget").value = S.budget || "";
         save(true); render();
@@ -921,7 +1026,9 @@ function render(){
   const bal = incTotal - total;
   $("kBal").textContent = (bal>0?"+":"") + fmt(bal);
   $("kBal").style.color = bal<0 ? "var(--red)" : bal>0 ? "var(--green)" : "";
-  $("kSave").textContent = incTotal ? (bal>=0 ? `Daromadning ${Math.round(bal/incTotal*100)}% tejaldi` : `Daromaddan ${fmt(-bal)} ko'p sarflandi`) : "";
+  const toGoals = S.contrib.filter(c=>!c.init && c.date.startsWith(ym)).reduce((s,c)=>s+c.amt,0);
+  $("kSave").textContent = (incTotal ? (bal>=0 ? `Daromadning ${Math.round(bal/incTotal*100)}% tejaldi` : `Daromaddan ${fmt(-bal)} ko'p sarflandi`) : "")
+    + (toGoals>0 ? ` · shundan ${fmt(toGoals)} jamg'armaga o'tkazildi` : toGoals<0 ? ` · jamg'armadan ${fmt(-toGoals)} yechildi` : "");
   $("kAvg").textContent = fmt(total/days);
   if (S.budget){
     const left = S.budget-total;
@@ -943,6 +1050,7 @@ function render(){
         <td class="n" style="color:${x.inc?"var(--green)":"inherit"}">${x.inc?"+":"−"}${fmt(x.amt)}</td><td><button class="x" onclick="${x.inc?"delInc":"delExp"}('${x.id}')">✕</button></td></tr>`).join("")
     : `<tr><td class="mut">Bu oyda hali yozuv yo'q</td></tr>`;
   renderBills();
+  renderGoals();
 }
 render();
 driveIdle();
