@@ -39,8 +39,18 @@
   main>*{min-width:0}   /* keng jadval yoki grafik ustunni kengaytirib yubormasin */
   @media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}}
   /* Keng jadvallar o'z joyida suriladi, sahifa emas */
-  #list,#cats,#byCat,#byCard,#bySrc{display:block;overflow-x:auto}
-  #list tbody,#byCat tbody,#byCard tbody,#bySrc tbody{display:table;width:100%}
+  #list,#cats,#byCat,#byCard,#bySrc,#bills{display:block;overflow-x:auto}
+  #list tbody,#byCat tbody,#byCard tbody,#bySrc tbody,#bills tbody{display:table;width:100%}
+  #bills button{padding:5px 10px}
+  @media(max-width:600px){
+    #billWarn{margin:10px 10px 0!important;flex-wrap:wrap}
+    /* Telefonda har bir to'lov — karta: nomi va summa yonma-yon, tugmalar pastda */
+    #bills tbody{display:block}
+    #bills tr{display:grid;grid-template-columns:minmax(0,1fr) auto;border-bottom:1px solid var(--line);padding:8px 0}
+    #bills tr:first-child{display:none}
+    #bills td{border:none;padding:2px 4px}
+    #bills td:last-child{grid-column:1/-1;text-align:left!important;padding-top:6px}
+  }
   /* Telefon */
   @media(max-width:600px){
     body{font-size:15px}
@@ -88,6 +98,7 @@
 </header>
 
 <div id="backupWarn" class="note" style="display:none;max-width:1060px;margin:16px auto 0;display:none;align-items:center;gap:10px"></div>
+<div id="billWarn" class="note" style="display:none;max-width:1060px;margin:16px auto 0;align-items:center;gap:10px;background:#fdecea;border-color:#f3c1bc"></div>
 
 <main>
   <div class="kpis wide" style="grid-column:1/-1">
@@ -98,6 +109,21 @@
     <div class="kpi"><div class="l">Byudjet qoldig'i</div><div class="v" id="kLeft">—</div></div>
     <div class="kpi"><div class="l">O'tgan oyga nisbatan</div><div class="v" id="kPrev">—</div></div>
   </div>
+
+  <section class="wide" id="billSec">
+    <h2>⏰ Oylik to'lovlar</h2>
+    <div class="row">
+      <div><label for="bName">Nomi</label><input id="bName" placeholder="masalan Kredit, Internet, Ijara"></div>
+      <div><label for="bAmt">Summa (so'm)</label><input type="number" id="bAmt" min="0" step="1000"></div>
+      <div><label for="bDay">Har oyning nechanchi kuni</label><input type="number" id="bDay" min="1" max="31" placeholder="1–31"></div>
+      <div><label for="bCat">Kategoriya</label><select id="bCat"></select></div>
+      <div><label for="bCard">Karta</label><select id="bCard"></select></div>
+      <div><button id="addBill">Qo'shish</button></div>
+    </div>
+    <div id="billSum" class="mut" style="margin-bottom:6px"></div>
+    <table id="bills"></table>
+    <div class="mut" style="margin-top:8px">"To'landi" ni bossangiz, to'lov shu oyning xarajatlariga yoziladi. Eslatma vosita ochilganda ko'rinadi; vosita yopiq bo'lganda ham telefoningiz eslatishi uchun 📅 tugmasi bilan to'lovni Google Kalendarga qo'shing.</div>
+  </section>
 
   <section class="wide" id="chartSec">
     <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:10px">
@@ -235,7 +261,7 @@ const fmt = n => Math.round(n).toLocaleString("ru-RU").replace(/,/g," ") + " so'
 const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
-const today = new Date().toISOString().slice(0,10);
+const today = new Date(Date.now() - new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);   // mahalliy sana (Toshkent), UTC emas
 $("month").value = today.slice(0,7);
 $("eDate").value = $("iDate").value = today;
 $("budget").value = S.budget || "";
@@ -280,7 +306,7 @@ window.delCat = i=>{
   const name = S.cats[i].name;
   const used = S.exp.filter(x=>x.cat===name).length;
   if (!confirm(`"${name}" o'chirilsinmi?` + (used?` Undagi ${used} ta xarajat "Boshqa"ga o'tadi.`:""))) return;
-  S.exp.forEach(x=>{ if (x.cat===name) x.cat="Boshqa"; });
+  [...S.exp, ...(S.bills||[])].forEach(x=>{ if (x.cat===name) x.cat="Boshqa"; });
   delete S.limits[name]; tomb("cat:"+name);
   S.cats.splice(i,1); save(); render();
 };
@@ -300,7 +326,7 @@ $("addCard").onclick = ()=>{
 };
 window.delCard = id=>{
   if (!confirm("Karta o'chirilsinmi? Uning xarajatlari 'Kartasiz' bo'lib qoladi.")) return;
-  S.cards = S.cards.filter(c=>c.id!==id); tomb(id); [...S.exp, ...S.inc].forEach(x=>{if(x.card===id)x.card=""}); save(); render();
+  S.cards = S.cards.filter(c=>c.id!==id); tomb(id); [...S.exp, ...S.inc, ...(S.bills||[])].forEach(x=>{if(x.card===id)x.card=""}); save(); render();
 };
 $("addExp").onclick = ()=>{
   const amt = parseFloat($("eAmt").value);
@@ -316,7 +342,103 @@ $("addExp").onclick = ()=>{
     else if (spent >= lim*0.8) alert(`"${cat}" limitining ${Math.round(spent/lim*100)}% ishlatildi. Qoldi: ${fmt(lim-spent)}`);
   }
 };
-window.delExp = id=>{ S.exp = S.exp.filter(x=>x.id!==id); tomb(id); save(); render(); };
+window.delExp = id=>{
+  S.exp = S.exp.filter(x=>x.id!==id); tomb(id);
+  for (const k in S.paid) if (S.paid[k]===id) delete S.paid[k];   // to'lov xarajati o'chsa, "to'lanmagan" bo'ladi
+  save(); render();
+};
+
+// ===== Oylik to'lovlar =====
+if (!S.bills) S.bills = [];
+if (!S.paid) S.paid = {};                      // "billId|YYYY-MM" -> xarajat id
+const dim = ym => { const [y,m] = ym.split("-").map(Number); return new Date(y,m,0).getDate(); };
+const dueDate = (b, ym) => `${ym}-${String(Math.min(b.day, dim(ym))).padStart(2,"0")}`;
+const dayDiff = (a, b) => Math.round((new Date(a) - new Date(b)) / 864e5);
+const isPaid = (b, ym) => { const id = S.paid[b.id+"|"+ym]; return id && S.exp.find(x=>x.id===id); };
+function billStatus(b, ym){
+  const p = isPaid(b, ym);
+  if (p) return {k:"paid", t:`✅ To'landi · ${p.date.slice(8)}.${p.date.slice(5,7)}`};
+  const due = dueDate(b, ym), cur = today.slice(0,7);
+  if (ym < cur) return {k:"late", t:"🔴 To'lanmagan"};
+  if (ym > cur) return {k:"future", t:`Muddat: ${due.slice(8)}.${due.slice(5,7)}`};
+  const d = dayDiff(due, today);
+  if (d < 0) return {k:"late", t:`🔴 ${-d} kun kechikdi`};
+  if (d === 0) return {k:"soon", t:"🟠 Bugun"};
+  if (d <= 3) return {k:"soon", t:`🟡 ${d} kun qoldi`};
+  return {k:"wait", t:`${d} kun qoldi`};
+}
+$("addBill").onclick = ()=>{
+  const name = $("bName").value.trim(), amt = parseFloat($("bAmt").value), day = parseInt($("bDay").value);
+  if (!name) return alert("To'lov nomini kiriting.");
+  if (!(amt>0)) return alert("Summani kiriting.");
+  if (!(day>=1 && day<=31)) return alert("Kunni 1 dan 31 gacha kiriting.");
+  S.bills.push({id:uid(), name, amt, day, cat:$("bCat").value, card:$("bCard").value, from:today.slice(0,7)});   // qo'shilgan oydan boshlab
+  $("bName").value = $("bAmt").value = $("bDay").value = "";
+  save(); render();
+};
+window.payBill = id=>{
+  const b = S.bills.find(x=>x.id===id), ym = $("month").value;
+  const v = prompt(`"${b.name}" — ${ym} uchun to'langan summa:`, b.amt);
+  if (v === null) return;
+  const amt = parseFloat(String(v).replace(/\s/g,"").replace(",","."));
+  if (!(amt>0)) return alert("Summa noto'g'ri.");
+  const date = ym === today.slice(0,7) ? today : dueDate(b, ym);
+  const e = {id:uid(), date, amt, cat:b.cat, card:b.card, note:b.name+" (oylik to'lov)"};
+  S.exp.push(e); S.paid[b.id+"|"+ym] = e.id;
+  save(); render();
+};
+window.unpayBill = id=>{
+  const ym = $("month").value, eid = S.paid[id+"|"+ym];
+  if (!confirm("To'lov belgisi olib tashlansinmi? Unga yozilgan xarajat ham o'chadi.")) return;
+  delExp(eid);
+};
+window.delBill = id=>{
+  const b = S.bills.find(x=>x.id===id);
+  if (!confirm(`"${b.name}" oylik to'lovlar ro'yxatidan o'chirilsinmi? Oldin to'langan xarajatlar qoladi.`)) return;
+  S.bills = S.bills.filter(x=>x.id!==id); tomb(id); save(); render();
+};
+// Google Kalendarga har oy takrorlanadigan, kun bo'yi davom etadigan voqea
+function calLink(b){
+  const d = dueDate(b, today.slice(0,7));        // seriya shu oyning to'lov kunidan boshlanadi
+  const s = d.replace(/-/g,""), e = new Date(d); e.setDate(e.getDate()+1);
+  const en = e.toISOString().slice(0,10).replace(/-/g,"");
+  const rule = `RRULE:FREQ=MONTHLY;BYMONTHDAY=${b.day===31 ? -1 : b.day}`;
+  const p = new URLSearchParams({action:"TEMPLATE", text:`💳 ${b.name} — ${fmt(b.amt)}`, dates:`${s}/${en}`, recur:rule, details:"Oylik to'lov eslatmasi (Xarajatlar vositasi)"});
+  return "https://calendar.google.com/calendar/render?" + p.toString();
+}
+function renderBills(){
+  const ym = $("month").value;
+  const opts = (id, html) => { const v = $(id).value; $(id).innerHTML = html; if ([...$(id).options].some(o=>o.value===v)) $(id).value = v; };
+  opts("bCat", allCats().map(c=>`<option>${esc(c)}</option>`).join(""));
+  opts("bCard", $("eCard").innerHTML);
+  const activeIn = ym => S.bills.filter(b=>!b.from || b.from <= ym);
+  const list = activeIn(ym).sort((a,b)=>a.day-b.day);
+  if (!list.length){ $("bills").innerHTML = S.bills.length ? `<tr><td class="mut">Bu oyda oylik to'lovlar hali boshlanmagan edi.</td></tr>` : `<tr><td class="mut">Hali oylik to'lov qo'shilmagan — kredit, ijara, internet, kommunal kabi har oy takrorlanadigan to'lovlarni qo'shing.</td></tr>`; $("billSum").textContent = ""; }
+  else {
+    const cardLabel = id => { const c=S.cards.find(c=>c.id===id); return c?`•••• ${c.last4}`:"naqd"; };
+    $("bills").innerHTML = `<tr><th>To'lov</th><th class="n">Summa / holat</th><th></th></tr>` + list.map(b=>{
+      const st = billStatus(b, ym), paid = st.k==="paid";
+      const col = st.k==="late" ? "var(--red)" : st.k==="soon" ? "#b46b00" : paid ? "var(--green)" : "var(--mut)";
+      return `<tr><td><b>${esc(b.name)}</b><div class="mut">har oy ${b.day}-kuni · ${esc(b.cat)} · ${cardLabel(b.card)}</div></td>
+        <td class="n" style="white-space:nowrap">${fmt(paid ? isPaid(b,ym).amt : b.amt)}<div style="font-size:13px;color:${col}">${st.t}</div></td>
+        <td style="white-space:nowrap;text-align:right">${paid ? `<button class="ghost" onclick="unpayBill('${b.id}')" title="Belgini bekor qilish">↩️</button>` : `<button onclick="payBill('${b.id}')" style="background:var(--green);border-color:var(--green)">To'landi</button>`}
+          <button class="ghost" onclick="window.open(calLink(S.bills.find(x=>x.id==='${b.id}')),'_blank','noopener')" title="Google Kalendarga eslatma qo'shish">📅</button>
+          <button class="x" onclick="delBill('${b.id}')" title="O'chirish">✕</button></td></tr>`;
+    }).join("");
+    const tot = list.reduce((s,b)=>s+b.amt,0), paidL = list.filter(b=>isPaid(b,ym));
+    const paidSum = paidL.reduce((s,b)=>s+isPaid(b,ym).amt,0), left = list.filter(b=>!isPaid(b,ym)).reduce((s,b)=>s+b.amt,0);
+    $("billSum").innerHTML = `Bu oy: <b>${list.length}</b> ta to'lov, jami ${fmt(tot)} · to'landi <b style="color:var(--green)">${paidL.length}</b> (${fmt(paidSum)}) · qoldi <b>${list.length-paidL.length}</b> (${fmt(left)})`;
+  }
+  // Yuqoridagi eslatma — doim joriy oy bo'yicha
+  const cur = today.slice(0,7);
+  const late = activeIn(cur).filter(b=>billStatus(b,cur).k==="late"), soon = activeIn(cur).filter(b=>billStatus(b,cur).k==="soon");
+  const el = $("billWarn");
+  if (!late.length && !soon.length){ el.style.display = "none"; return; }
+  const nm = arr => arr.map(b=>`<b>${esc(b.name)}</b> (${billStatus(b,cur).t.replace(/^\S+ /,"")}, ${fmt(b.amt)})`).join(", ");
+  el.style.display = "flex";
+  el.innerHTML = `<span style="flex:1">⏰ ${late.length ? `Muddati o'tgan: ${nm(late)}. ` : ""}${soon.length ? `Yaqinlashayotgan: ${nm(soon)}.` : ""}</span><button id="billGo">Ko'rish</button>`;
+  $("billGo").onclick = ()=>{ $("month").value = cur; render(); $("billSec").scrollIntoView({behavior:"smooth"}); };
+}
 $("budget").oninput = e=>{ S.budget = +e.target.value||0; save(); render(); };
 $("month").oninput = render;
 
@@ -410,7 +532,7 @@ function applyBackup(j){
   const when = j.created ? new Date(j.created).toLocaleString("ru-RU") : "noma'lum vaqt";
   if (!confirm(`Zaxira nusxa: ${when}\n${d.exp.length} ta xarajat, ${(d.inc||[]).length} ta daromad, ${d.cards.length} ta karta.\n\nHozirgi barcha ma'lumotlar shu nusxa bilan ALMASHTIRILADI. Davom etilsinmi?`)) return;
   Object.keys(S).forEach(k=>delete S[k]);
-  Object.assign(S, {cards:[], exp:[], inc:[], budget:0, limits:{}}, d);
+  Object.assign(S, {cards:[], exp:[], inc:[], bills:[], paid:{}, budget:0, limits:{}}, d);
   if (!S.cats) S.cats = CATS.filter(c=>c!=="Boshqa").map(name=>({name, kw:KEYWORDS[name]||[]}));
   S.lastBackup = j.created || S.lastBackup;
   save(true); localStorage.setItem("xarajat_dirty","1");
@@ -512,14 +634,18 @@ function mergeData(L, R, localWins){
   out.cards = byId(L.cards||[], R.cards||[]);
   out.exp = byId(L.exp||[], R.exp||[]);
   out.inc = byId(L.inc||[], R.inc||[]);
+  out.bills = byId(L.bills||[], R.bills||[]);
+  out.paid = {...(L.paid||{}), ...(R.paid||{})};
+  const eids = new Set(out.exp.map(x=>x.id)), bids = new Set(out.bills.map(b=>b.id));
+  Object.keys(out.paid).forEach(k=>{ if (!eids.has(out.paid[k]) || !bids.has(k.split("|")[0])) delete out.paid[k]; });
   const cm = new Map(); [...(L.cats||[]), ...(R.cats||[])].forEach(c=>cm.set(c.name, c));
   out.cats = [...cm.values()].filter(c=>!del.has("cat:"+c.name));
   out.limits = localWins ? {...(R.limits||{}), ...(L.limits||{})} : {...(L.limits||{}), ...(R.limits||{})};
   const names = new Set([...out.cats.map(c=>c.name), "Boshqa"]);
   Object.keys(out.limits).forEach(k=>{ if (!names.has(k)) delete out.limits[k]; });
-  out.exp.forEach(x=>{ if (!names.has(x.cat)) x.cat = "Boshqa"; });
+  [...out.exp, ...out.bills].forEach(x=>{ if (!names.has(x.cat)) x.cat = "Boshqa"; });
   const cids = new Set(out.cards.map(c=>c.id));
-  [...out.exp, ...out.inc].forEach(x=>{ if (x.card && !cids.has(x.card)) x.card = ""; });
+  [...out.exp, ...out.inc, ...out.bills].forEach(x=>{ if (x.card && !cids.has(x.card)) x.card = ""; });
   out.lastBackup = [L.lastBackup, R.lastBackup].filter(Boolean).sort().pop();
   out.lastDrive = [L.lastDrive, R.lastDrive].filter(Boolean).sort().pop();
   return out;
@@ -536,7 +662,7 @@ async function driveSync(){
       const j = await gfetch(`https://www.googleapis.com/drive/v3/files/${remote.id}?alt=media`).then(r=>r.json());
       if (j && j.app==="xarajatlar" && j.data){
         const merged = mergeData(JSON.parse(JSON.stringify(S)), j.data, dirty);
-        Object.keys(S).forEach(k=>delete S[k]); Object.assign(S, {cards:[], exp:[], inc:[], budget:0, limits:{}}, merged);
+        Object.keys(S).forEach(k=>delete S[k]); Object.assign(S, {cards:[], exp:[], inc:[], bills:[], paid:{}, budget:0, limits:{}}, merged);
         if (!S.cats) S.cats = CATS.filter(c=>c!=="Boshqa").map(name=>({name, kw:KEYWORDS[name]||[]}));
         $("budget").value = S.budget || "";
         save(true); render();
@@ -816,6 +942,7 @@ function render(){
       sorted.map(x=>`<tr><td>${x.date}</td><td>${x.inc?'<span style="color:var(--green)">Daromad</span>':"Xarajat"}</td><td>${esc(x.k)}</td><td>${esc(cardLabel(x.card))}</td><td>${esc(x.note)}</td>
         <td class="n" style="color:${x.inc?"var(--green)":"inherit"}">${x.inc?"+":"−"}${fmt(x.amt)}</td><td><button class="x" onclick="${x.inc?"delInc":"delExp"}('${x.id}')">✕</button></td></tr>`).join("")
     : `<tr><td class="mut">Bu oyda hali yozuv yo'q</td></tr>`;
+  renderBills();
 }
 render();
 driveIdle();
