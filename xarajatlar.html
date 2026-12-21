@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Xarajatlar">
+<title>Oylik xarajatlar</title>
+<style>
+  :root{--bg:#f6f7f9;--card:#fff;--ink:#1d2330;--mut:#6b7385;--line:#e3e6ec;--acc:#2f6fed;--red:#d6453d;--green:#1f9d61}
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  header{padding:18px 24px;background:var(--card);border-bottom:1px solid var(--line);display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+  header h1{font-size:20px;margin:0;flex:1}
+  main{max-width:1100px;margin:0 auto;padding:20px;display:grid;gap:16px;grid-template-columns:1fr 1fr}
+  section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+  section.wide{grid-column:1/-1}
+  h2{font-size:15px;margin:0 0 12px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+  label{display:block;font-size:13px;color:var(--mut);margin-bottom:3px}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink)}
+  input,select{width:100%}
+  button{cursor:pointer;background:var(--acc);color:#fff;border-color:var(--acc)}
+  button.ghost{background:#fff;color:var(--ink);border-color:var(--line)}
+  button.x{background:none;border:none;color:var(--red);padding:2px 6px}
+  .row{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));align-items:end;margin-bottom:10px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+  .kpi .v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+  .kpi .l{font-size:13px;color:var(--mut)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}
+  td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+  .bar{height:8px;background:var(--acc);border-radius:4px;margin-top:3px}
+  .mut{color:var(--mut);font-size:13px}
+  .note{background:#fff8e6;border:1px solid #f1dfa8;border-radius:8px;padding:8px 10px;font-size:13px;margin-top:8px}
+  .chip{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:20px;padding:3px 4px 3px 10px;margin:0 6px 6px 0}
+  main>*{min-width:0}   /* keng jadval yoki grafik ustunni kengaytirib yubormasin */
+  @media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}}
+  /* Keng jadvallar o'z joyida suriladi, sahifa emas */
+  #list,#cats,#byCat,#byCard,#bySrc{display:block;overflow-x:auto}
+  #list tbody,#byCat tbody,#byCard tbody,#bySrc tbody{display:table;width:100%}
+  /* Telefon */
+  @media(max-width:600px){
+    body{font-size:15px}
+    header{padding:12px 14px;gap:10px}
+    header h1{font-size:17px;flex-basis:100%}
+    header>div{flex:1 1 140px}
+    header>div:last-of-type{flex-basis:100%}
+    header>div:last-of-type button{flex:1}
+    main{padding:10px;gap:10px}
+    section{padding:12px}
+    .kpis{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+    .kpi{padding:10px}
+    .kpi .v{font-size:17px}
+    input,select,button{font-size:16px;padding:9px 10px}  /* iPhone kattalashtirmasin */
+    button.x{padding:6px 10px;font-size:16px}
+    #list td,#list th{white-space:nowrap}
+    #driveSec .row{grid-template-columns:repeat(3,minmax(0,1fr))!important;align-items:stretch}
+    #driveSec .row>div:first-child{grid-column:1/-1}
+    #driveSec .row button{width:100%;height:100%;padding:9px 4px;font-size:14px}
+    #backupWarn{margin:10px 10px 0!important;flex-wrap:wrap}
+  }
+  /* Oylar grafigi */
+  #chartSec{--s-inc:#257de0;--s-exp:#f47230;--grid:#eceef2}
+  .legend{display:flex;gap:14px;font-size:13px;color:var(--mut);align-items:center}
+  .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+  #chart svg text{font-size:12px;fill:var(--mut);font-variant-numeric:tabular-nums}
+  #chart .hit,#cchart .hit{cursor:pointer}
+  #cchart svg text{font-size:12px;fill:var(--mut);font-variant-numeric:tabular-nums}
+  #ccSec{--grid:#eceef2}
+  #ccLegend{flex-wrap:wrap;gap:6px 14px;margin-bottom:8px}
+  #chTip,#ccTip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.08);padding:8px 10px;font-size:13px;display:none;min-width:190px;z-index:2}
+  #chTip .r,#ccTip .r{display:flex;justify-content:space-between;gap:14px;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<header>
+  <h1>💳 Oylik daromad va xarajatlar hisobi</h1>
+  <div><label for="month">Oy</label><input type="month" id="month"></div>
+  <div><label for="budget">Oylik byudjet (so'm)</label><input type="number" id="budget" min="0" step="1000" placeholder="masalan 5000000"></div>
+  <div style="display:flex;gap:8px;align-self:end">
+    <button class="ghost" id="backupBtn" title="Kartalar, kategoriyalar, limitlar, byudjet va barcha xarajatlar">💾 Zaxira nusxa olish</button>
+    <button class="ghost" id="restoreBtn">♻️ Tiklash</button>
+    <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+  </div>
+</header>
+
+<div id="backupWarn" class="note" style="display:none;max-width:1060px;margin:16px auto 0;display:none;align-items:center;gap:10px"></div>
+
+<main>
+  <div class="kpis wide" style="grid-column:1/-1">
+    <div class="kpi"><div class="l">Shu oy daromad</div><div class="v" id="kInc" style="color:var(--green)">0</div></div>
+    <div class="kpi"><div class="l">Shu oy jami xarajat</div><div class="v" id="kTotal">0</div></div>
+    <div class="kpi"><div class="l">Balans (daromad − xarajat)</div><div class="v" id="kBal">0</div><div class="l" id="kSave"></div></div>
+    <div class="kpi"><div class="l">Kunlik o'rtacha</div><div class="v" id="kAvg">0</div></div>
+    <div class="kpi"><div class="l">Byudjet qoldig'i</div><div class="v" id="kLeft">—</div></div>
+    <div class="kpi"><div class="l">O'tgan oyga nisbatan</div><div class="v" id="kPrev">—</div></div>
+  </div>
+
+  <section class="wide" id="chartSec">
+    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:10px">
+      <h2 style="margin:0;flex:1">Oylar bo'yicha</h2>
+      <div class="legend"><span><span class="sw" style="background:var(--s-inc)"></span>Daromad</span><span><span class="sw" style="background:var(--s-exp)"></span>Xarajat</span></div>
+      <select id="chN" style="width:auto"><option value="6">6 oy</option><option value="12" selected>12 oy</option><option value="24">24 oy</option></select>
+      <button class="ghost" id="chView">Jadval ko'rinishi</button>
+    </div>
+    <div id="chart" style="position:relative"><div id="chTip"></div><div id="chBody"></div></div>
+    <div class="mut" style="margin-top:6px">Ustun ustiga olib borsangiz (telefonda — bir marta bossangiz) — tafsilot; bossangiz (telefonda — yana bir marta) — o'sha oy tanlanadi.</div>
+  </section>
+
+  <section class="wide" id="ccSec">
+    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:10px">
+      <h2 style="margin:0;flex:1">Kategoriyalar bo'yicha oylik xarajat</h2>
+      <select id="ccCat" style="width:auto"></select>
+      <select id="ccN" style="width:auto"><option value="6">6 oy</option><option value="12" selected>12 oy</option><option value="24">24 oy</option></select>
+      <button class="ghost" id="ccView">Jadval ko'rinishi</button>
+    </div>
+    <div id="ccLegend" class="legend"></div>
+    <div id="cchart" style="position:relative"><div id="ccTip"></div><div id="ccBody"></div></div>
+    <div class="mut" style="margin-top:6px">"Barcha kategoriyalar"da eng ko'p sarflangan 7 tasi alohida, qolganlari kulrang "Qolganlari" bo'lib ko'rinadi. Bitta kategoriyani tanlasangiz, uning oylik limiti punktir chiziq bilan chiziladi.</div>
+  </section>
+
+  <section>
+    <h2>Kartalar</h2>
+    <div class="row">
+      <div><label for="cName">Karta nomi</label><input id="cName" placeholder="masalan Uzcard ish haqi"></div>
+      <div><label for="cNum">Karta raqami</label><input id="cNum" inputmode="numeric" maxlength="19" placeholder="8600 •••• •••• 1234"></div>
+      <div><button id="addCard">Qo'shish</button></div>
+    </div>
+    <div id="cards"></div>
+    <div class="note">🔒 Xavfsizlik uchun faqat <b>oxirgi 4 raqam</b> saqlanadi — to'liq raqamni kiritsangiz ham qolgani darhol o'chiriladi. Ma'lumotlar faqat shu brauzerda (localStorage) turadi, hech qayerga yuborilmaydi. CVV, PIN yoki SMS kodni hech qachon kiritmang.</div>
+  </section>
+
+  <section>
+    <h2>Kategoriyalar</h2>
+    <div class="row">
+      <div><label for="catName">Yangi kategoriya</label><input id="catName" placeholder="masalan Bolalar"></div>
+      <div><label for="catKw">Kalit so'zlar (ixtiyoriy)</label><input id="catKw" placeholder="masalan bog'cha, o'yinchoq"></div>
+      <div><label for="catLim">Oylik limit (ixtiyoriy)</label><input type="number" id="catLim" min="0" step="10000" placeholder="so'm"></div>
+      <div><button id="addCat">Qo'shish</button></div>
+    </div>
+    <div style="max-height:260px;overflow:auto"><table id="cats"></table></div>
+    <div class="mut">Limitni jadvaldagi maydonda istalgan vaqt o'zgartirish mumkin; bo'sh qoldirsangiz limit yo'q. Kalit so'zlar CSV importda kategoriyani avtomatik tanlash uchun ishlatiladi. O'chirilgan kategoriyadagi xarajatlar "Boshqa"ga o'tadi.</div>
+  </section>
+
+  <section>
+    <h2>Xarajat qo'shish</h2>
+    <div class="row">
+      <div><label for="eDate">Sana</label><input type="date" id="eDate"></div>
+      <div><label for="eAmt">Summa (so'm)</label><input type="number" id="eAmt" min="0" step="100"></div>
+    </div>
+    <div class="row">
+      <div><label for="eCat">Kategoriya</label><select id="eCat"></select></div>
+      <div><label for="eCard">Karta</label><select id="eCard"></select></div>
+    </div>
+    <div class="row">
+      <div style="grid-column:1/-1"><label for="eNote">Izoh</label><input id="eNote" placeholder="masalan Korzinka"></div>
+    </div>
+    <button id="addExp">Saqlash</button>
+    <hr style="border:none;border-top:1px solid var(--line);margin:14px 0">
+    <label>Bank ko'chirmasidan import (CSV: sana; summa; izoh)</label>
+    <div class="row" style="grid-template-columns:1fr auto">
+      <input type="file" id="csv" accept=".csv,.txt">
+      <button class="ghost" id="exportCsv">CSV eksport</button>
+    </div>
+    <div class="mut">Import qilingan yozuvlar tanlangan kartaga va izohdagi so'zlarga qarab kategoriyaga avtomatik bog'lanadi. Faylda manfiy summalar bo'lsa, manfiylari — xarajat, musbatlari — daromad deb olinadi; manfiy summa bo'lmasa, hammasi xarajat.</div>
+  </section>
+
+  <section>
+    <h2>Daromad qo'shish</h2>
+    <div class="row">
+      <div><label for="iDate">Sana</label><input type="date" id="iDate"></div>
+      <div><label for="iAmt">Summa (so'm)</label><input type="number" id="iAmt" min="0" step="100"></div>
+    </div>
+    <div class="row">
+      <div><label for="iSrc">Manba</label><input id="iSrc" list="srcList" placeholder="ro'yxatdan tanlang yoki yozing"><datalist id="srcList"></datalist></div>
+      <div><label for="iCard">Qaysi kartaga</label><select id="iCard"></select></div>
+    </div>
+    <div class="row">
+      <div style="grid-column:1/-1"><label for="iNote">Izoh</label><input id="iNote" placeholder="masalan dekabr oyligi"></div>
+    </div>
+    <button id="addInc" style="background:var(--green);border-color:var(--green)">Saqlash</button>
+    <h2 style="margin-top:16px">Shu oy manbalar bo'yicha</h2>
+    <table id="bySrc"></table>
+  </section>
+
+  <section>
+    <h2>Kategoriyalar bo'yicha</h2>
+    <table id="byCat"></table>
+  </section>
+
+  <section>
+    <h2>Kartalar bo'yicha (xarajat)</h2>
+    <table id="byCard"></table>
+  </section>
+
+  <section class="wide">
+    <h2>Shu oy yozuvlari</h2>
+    <table id="list"></table>
+  </section>
+
+  <section class="wide" id="driveSec">
+    <h2>☁️ Google Drive</h2>
+    <div class="row" style="grid-template-columns:2fr auto auto auto">
+      <div><label for="gcid">OAuth Client ID</label><input id="gcid" placeholder="1234567890-xxxx.apps.googleusercontent.com"></div>
+      <div><button id="dConnect">Ulanish</button></div>
+      <div><button class="ghost" id="dUpload" title="Drive'dagi va shu qurilmadagi yozuvlarni birlashtiradi">🔄 Sinxronlash</button></div>
+      <div><button class="ghost" id="dDownload">⬇️ Drive'dan tiklash</button></div>
+    </div>
+    <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px"><input type="checkbox" id="dAuto" style="width:auto"> Avtomatik sinxronlash (har o'zgarishda va sahifaga qaytganda)</label>
+    <div id="dStatus" class="mut" style="margin-top:8px"></div>
+    <div class="mut" style="margin-top:6px">Drive'da faqat shu vosita yaratgan <b>xarajatlar-zaxira.json</b> fayliga ruxsat so'raladi — boshqa fayllaringizni ko'ra olmaydi.</div>
+  </section>
+</main>
+
+<script>
+const CATS = ["Oziq-ovqat","Transport","Kommunal","Aloqa / internet","Kafe / restoran","Kiyim","Sog'liq","Ta'lim","O'yin-kulgi","Kredit / qarz","Boshqa"];
+const KEYWORDS = {
+  "Oziq-ovqat":["korzinka","makro","havas","baraka","bozor","market","oziq"],
+  "Transport":["yandex go","taxi","taksi","metro","benzin","azs","gaz","mytaxi"],
+  "Kommunal":["elektr","gaz","suv","hududgaz","issiqlik","kommunal"],
+  "Aloqa / internet":["beeline","ucell","mobiuz","uzmobile","uztelecom","internet"],
+  "Kafe / restoran":["cafe","kafe","restoran","evos","oqtepa","kfc","coffee"],
+  "Sog'liq":["apteka","dorixona","klinika","pharm"],
+  "Kredit / qarz":["kredit","credit","qarz","loan"]
+};
+const S = JSON.parse(localStorage.getItem("xarajat_v1")||'{"cards":[],"exp":[],"budget":0}');
+// quiet=false — foydalanuvchi o'zgarishi: "sinxronlanmagan" deb belgilanadi va Drive'ga yuboriladi
+const save = (quiet) => { localStorage.setItem("xarajat_v1", JSON.stringify(S)); if (!quiet){ localStorage.setItem("xarajat_dirty","1"); scheduleAutoSync(); } };
+const tomb = id => { (S.del = S.del || []).push(id); };   // o'chirilganini boshqa qurilmaga ham yetkazish uchun
+const $ = id => document.getElementById(id);
+const fmt = n => Math.round(n).toLocaleString("ru-RU").replace(/,/g," ") + " so'm";
+const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+const today = new Date().toISOString().slice(0,10);
+$("month").value = today.slice(0,7);
+$("eDate").value = $("iDate").value = today;
+$("budget").value = S.budget || "";
+// Daromadlar
+if (!S.inc) S.inc = [];
+const INC_SRC = ["Ish haqi","Avans","Bonus / mukofot","Qo'shimcha ish","Ijara","Sovg'a","Boshqa"];
+const INC_KW = {"Ish haqi":["zarplata","ish haqi","oylik","salary","зарплат"], "Avans":["avans","аванс"], "Bonus / mukofot":["bonus","premiya","mukofot","премия"]};
+const guessSrc = t => { t = t.toLowerCase(); for (const [s,ws] of Object.entries(INC_KW)) if (ws.some(w=>t.includes(w))) return s; return "Boshqa"; };
+$("addInc").onclick = ()=>{
+  const amt = parseFloat($("iAmt").value);
+  if (!(amt>0)) return alert("Summani kiriting.");
+  S.inc.push({id:uid(), date:$("iDate").value||today, amt, src:$("iSrc").value.trim()||"Boshqa", card:$("iCard").value, note:$("iNote").value.trim()});
+  $("iAmt").value = $("iNote").value = "";
+  save(); render();
+};
+window.delInc = id=>{ S.inc = S.inc.filter(x=>x.id!==id); tomb(id); save(); render(); };
+// Kategoriyalar: standart + foydalanuvchi qo'shganlari
+if (!S.cats) S.cats = CATS.filter(c=>c!=="Boshqa").map(name=>({name, kw:KEYWORDS[name]||[]}));
+if (!S.limits) S.limits = {};
+const allCats = () => [...S.cats.map(c=>c.name), "Boshqa"];
+window.setLimit = el=>{
+  const v = +el.value;
+  if (v>0) S.limits[el.dataset.cat] = v; else delete S.limits[el.dataset.cat];
+  save(); render();
+};
+function catSpent(name){
+  const ym = $("month").value;
+  return S.exp.filter(x=>x.cat===name && x.date.startsWith(ym)).reduce((s,x)=>s+x.amt,0);
+}
+$("addCat").onclick = ()=>{
+  const name = $("catName").value.trim();
+  if (!name) return alert("Kategoriya nomini kiriting.");
+  if (allCats().some(c=>c.toLowerCase()===name.toLowerCase())) return alert("Bunday kategoriya allaqachon bor.");
+  const kw = $("catKw").value.split(",").map(s=>s.trim().toLowerCase()).filter(Boolean);
+  S.cats.push({name, kw});
+  if (S.del) S.del = S.del.filter(t=>t!=="cat:"+name);
+  if (+$("catLim").value>0) S.limits[name] = +$("catLim").value;
+  $("catName").value = $("catKw").value = $("catLim").value = "";
+  save(); render(); $("eCat").value = name;
+};
+window.delCat = i=>{
+  const name = S.cats[i].name;
+  const used = S.exp.filter(x=>x.cat===name).length;
+  if (!confirm(`"${name}" o'chirilsinmi?` + (used?` Undagi ${used} ta xarajat "Boshqa"ga o'tadi.`:""))) return;
+  S.exp.forEach(x=>{ if (x.cat===name) x.cat="Boshqa"; });
+  delete S.limits[name]; tomb("cat:"+name);
+  S.cats.splice(i,1); save(); render();
+};
+
+// Karta raqami: faqat oxirgi 4 raqam qoladi
+$("cNum").addEventListener("input", e=>{
+  const d = e.target.value.replace(/\D/g,"");
+  if (d.length > 4) e.target.value = "•••• " + d.slice(-4);
+});
+$("addCard").onclick = ()=>{
+  const last4 = $("cNum").value.replace(/\D/g,"").slice(-4);
+  const name = $("cName").value.trim() || "Karta";
+  if (last4.length !== 4) return alert("Karta raqamining kamida oxirgi 4 ta raqamini kiriting.");
+  S.cards.push({id:uid(), name, last4});
+  $("cName").value = $("cNum").value = "";
+  save(); render();
+};
+window.delCard = id=>{
+  if (!confirm("Karta o'chirilsinmi? Uning xarajatlari 'Kartasiz' bo'lib qoladi.")) return;
+  S.cards = S.cards.filter(c=>c.id!==id); tomb(id); [...S.exp, ...S.inc].forEach(x=>{if(x.card===id)x.card=""}); save(); render();
+};
+$("addExp").onclick = ()=>{
+  const amt = parseFloat($("eAmt").value);
+  if (!(amt>0)) return alert("Summani kiriting.");
+  const cat = $("eCat").value, date = $("eDate").value||today;
+  S.exp.push({id:uid(), date, amt, cat, card:$("eCard").value, note:$("eNote").value.trim()});
+  $("eAmt").value = $("eNote").value = "";
+  save(); render();
+  const lim = S.limits[cat];
+  if (lim && date.startsWith($("month").value)){
+    const spent = catSpent(cat);
+    if (spent > lim) alert(`⚠️ "${cat}" limitidan oshdingiz: ${fmt(spent)} / ${fmt(lim)} (+${fmt(spent-lim)})`);
+    else if (spent >= lim*0.8) alert(`"${cat}" limitining ${Math.round(spent/lim*100)}% ishlatildi. Qoldi: ${fmt(lim-spent)}`);
+  }
+};
+window.delExp = id=>{ S.exp = S.exp.filter(x=>x.id!==id); tomb(id); save(); render(); };
+$("budget").oninput = e=>{ S.budget = +e.target.value||0; save(); render(); };
+$("month").oninput = render;
+
+function guessCat(text){
+  const t = text.toLowerCase();
+  for (const c of S.cats) if (c.kw.some(w=>t.includes(w))) return c.name;
+  return "Boshqa";
+}
+function parseDate(s){
+  s = s.trim();
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = s.match(/^(\d{2})[./-](\d{2})[./-](\d{4})/); if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+  return null;
+}
+$("csv").onchange = async e=>{
+  const f = e.target.files[0]; if (!f) return;
+  const lines = (await f.text()).split(/\r?\n/).filter(l=>l.trim());
+  const rows = [];
+  for (const l of lines){
+    const cols = l.split(/[;,\t](?=(?:[^"]*"[^"]*")*[^"]*$)/).map(c=>c.replace(/^"|"$/g,"").trim());
+    const date = parseDate(cols[0]||""); if (!date) continue;
+    const v = parseFloat((cols[1]||"").replace(/\s/g,"").replace(",","."));
+    if (!v) continue;
+    rows.push({date, v, note:cols.slice(2).join(" ")});
+  }
+  const signed = rows.some(r=>r.v<0);   // manfiy bor bo'lsa: manfiy = xarajat, musbat = daromad
+  let ne = 0, ni = 0;
+  for (const r of rows){
+    if (signed && r.v>0){ S.inc.push({id:uid(), date:r.date, amt:r.v, src:guessSrc(r.note), card:$("eCard").value, note:r.note}); ni++; }
+    else { S.exp.push({id:uid(), date:r.date, amt:Math.abs(r.v), cat:guessCat(r.note), card:$("eCard").value, note:r.note}); ne++; }
+  }
+  e.target.value = ""; save(); render();
+  alert(`${ne} ta xarajat` + (ni ? ` va ${ni} ta daromad` : "") + " import qilindi.");
+};
+$("exportCsv").onclick = ()=>{
+  const cardName = id => { const c=S.cards.find(c=>c.id===id); return c?`${c.name} *${c.last4}`:""; };
+  const all = [...S.exp.map(x=>({...x, t:"Xarajat", k:x.cat, s:-x.amt})), ...S.inc.map(x=>({...x, t:"Daromad", k:x.src, s:x.amt}))].sort((a,b)=>a.date.localeCompare(b.date));
+  const rows = [["Sana","Tur","Summa","Kategoriya / manba","Karta","Izoh"], ...all.map(x=>[x.date,x.t,x.s,x.k,cardName(x.card),x.note])];
+  const csv = "\uFEFF" + rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(";")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+  a.download = "xarajatlar.csv"; a.click();
+};
+
+function sumBy(list, key){
+  const m = {}; list.forEach(x=>m[x[key]]=(m[x[key]]||0)+x.amt);
+  return Object.entries(m).sort((a,b)=>b[1]-a[1]);
+}
+function barTable(rows, total, label, color="var(--acc)"){
+  if (!rows.length) return `<tr><td class="mut">Hali yozuv yo'q</td></tr>`;
+  return rows.map(([k,v])=>`<tr><td>${esc(label(k))}<div class="bar" style="width:${(v/total*100).toFixed(1)}%;background:${color}"></div></td>
+    <td class="n">${fmt(v)}</td><td class="n mut">${(v/total*100).toFixed(0)}%</td></tr>`).join("");
+}
+// Kategoriyalar jadvali: limit qo'yilganlari xarajat bo'lmasa ham ko'rinadi
+function catTable(cur, total){
+  const m = {}; cur.forEach(x=>m[x.cat]=(m[x.cat]||0)+x.amt);
+  Object.keys(S.limits).forEach(k=>{ if (!(k in m) && allCats().includes(k)) m[k]=0; });
+  const rows = Object.entries(m).sort((a,b)=>b[1]-a[1]);
+  if (!rows.length) return `<tr><td class="mut">Hali yozuv yo'q</td></tr>`;
+  return `<tr><th>Kategoriya</th><th class="n">Sarflandi</th><th class="n">Limit</th></tr>` + rows.map(([k,v])=>{
+    const lim = S.limits[k];
+    if (!lim) return `<tr><td>${esc(k)}<div class="bar" style="width:${total?(v/total*100).toFixed(1):0}%"></div></td>
+      <td class="n">${fmt(v)}</td><td class="n mut">${total?(v/total*100).toFixed(0):0}% · limitsiz</td></tr>`;
+    const p = v/lim*100, col = p>100 ? "var(--red)" : p>=80 ? "#e0a100" : "var(--green)";
+    const status = p>100 ? `<span style="color:var(--red)">+${fmt(v-lim)} oshdi</span>` : `<span class="mut">qoldi ${fmt(lim-v)}</span>`;
+    return `<tr><td>${esc(k)}<div style="background:var(--line);border-radius:4px;margin-top:3px"><div class="bar" style="margin:0;width:${Math.min(p,100).toFixed(1)}%;background:${col}"></div></div></td>
+      <td class="n">${fmt(v)}<div style="font-size:12px;color:${col}">${p.toFixed(0)}%</div></td><td class="n">${fmt(lim)}<div style="font-size:12px">${status}</div></td></tr>`;
+  }).join("");
+}
+
+// ===== Zaxira nusxa / tiklash =====
+const backupObject = () => ({app:"xarajatlar", version:1, created:new Date().toISOString(), data:S});
+function doBackup(){
+  const data = backupObject();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:"application/json"}));
+  a.download = `xarajatlar-zaxira-${today}.json`; a.click();
+  S.lastBackup = new Date().toISOString(); save(); render();
+}
+$("backupBtn").onclick = doBackup;
+$("restoreBtn").onclick = ()=>$("restoreFile").click();
+$("restoreFile").onchange = async e=>{
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  let j;
+  try { j = JSON.parse(await f.text()); } catch { return alert("Fayl o'qilmadi: bu zaxira nusxa fayli emas."); }
+  applyBackup(j);
+};
+function applyBackup(j){
+  const d = j && j.app==="xarajatlar" && j.data;
+  if (!d || !Array.isArray(d.exp) || !Array.isArray(d.cards)) return alert("Bu fayl xarajatlar vositasining zaxira nusxasi emas.");
+  const when = j.created ? new Date(j.created).toLocaleString("ru-RU") : "noma'lum vaqt";
+  if (!confirm(`Zaxira nusxa: ${when}\n${d.exp.length} ta xarajat, ${(d.inc||[]).length} ta daromad, ${d.cards.length} ta karta.\n\nHozirgi barcha ma'lumotlar shu nusxa bilan ALMASHTIRILADI. Davom etilsinmi?`)) return;
+  Object.keys(S).forEach(k=>delete S[k]);
+  Object.assign(S, {cards:[], exp:[], inc:[], budget:0, limits:{}}, d);
+  if (!S.cats) S.cats = CATS.filter(c=>c!=="Boshqa").map(name=>({name, kw:KEYWORDS[name]||[]}));
+  S.lastBackup = j.created || S.lastBackup;
+  save(true); localStorage.setItem("xarajat_dirty","1");
+  $("budget").value = S.budget || "";
+  render();
+  alert("Ma'lumotlar tiklandi.");
+  return true;
+}
+
+// ===== Google Drive =====
+const DRIVE_FILE = "xarajatlar-zaxira.json";
+const G = {token:null, exp:0, fileId:localStorage.getItem("xarajat_drive_fid")||null, timer:null};
+const tokenOk = () => G.token && Date.now() < G.exp;
+function dStatus(msg, bad){ $("dStatus").innerHTML = msg; $("dStatus").style.color = bad ? "var(--red)" : ""; }
+function driveIdle(){
+  const last = S.lastDrive ? new Date(S.lastDrive).toLocaleString("ru-RU") : null;
+  dStatus((tokenOk() ? "🟢 Ulangan. " : "⚪ Ulanmagan. ") + (last ? `Oxirgi sinxronlash: ${last}` : "Drive bilan hali sinxronlanmagan."));
+  $("dConnect").textContent = tokenOk() ? "Ulangan ✓" : "Ulanish";
+}
+// Telefonda Client ID ni qo'lda yozmaslik uchun: sahifani ...?cid=<Client ID> bilan bir marta ochish kifoya
+const urlCid = new URLSearchParams(location.search).get("cid");
+if (urlCid){ localStorage.setItem("xarajat_gcid", urlCid.trim()); history.replaceState(null, "", location.pathname); }
+$("gcid").value = localStorage.getItem("xarajat_gcid") || "";
+$("gcid").onchange = e=>{ localStorage.setItem("xarajat_gcid", e.target.value.trim()); G.token = null; driveIdle(); };
+$("dAuto").checked = localStorage.getItem("xarajat_drive_auto")==="1";
+$("dAuto").onchange = e=>{ localStorage.setItem("xarajat_drive_auto", e.target.checked?"1":"0"); if (e.target.checked) connectAndSync(); };
+
+function loadGis(){
+  return new Promise((res,rej)=>{
+    if (window.google?.accounts?.oauth2) return res();
+    const s = document.createElement("script");
+    s.src = "https://accounts.google.com/gsi/client";
+    s.onload = res; s.onerror = ()=>rej(new Error("Google skripti yuklanmadi — internetni tekshiring."));
+    document.head.appendChild(s);
+  });
+}
+async function driveConnect(){
+  if (location.protocol === "file:") throw new Error("Google faylni to'g'ridan-to'g'ri ochilganda ulanishga ruxsat bermaydi. Kompyuterda ishga-tushirish.cmd orqali (http://localhost:8765), telefonda internetdagi manzil orqali oching.");
+  const cid = localStorage.getItem("xarajat_gcid");
+  if (!cid) throw new Error("Avval OAuth Client ID ni kiriting.");
+  await loadGis();
+  await new Promise((res,rej)=>{
+    google.accounts.oauth2.initTokenClient({
+      client_id: cid,
+      scope: "https://www.googleapis.com/auth/drive.file",
+      callback: r=>{ if (r.error) return rej(new Error("Google: "+r.error)); G.token = r.access_token; G.exp = Date.now() + (r.expires_in-60)*1000; res(); },
+      error_callback: e=>rej(new Error(e.type==="popup_closed" ? "Google oynasi yopildi." : "Google oynasi ochilmadi ("+e.type+")."))
+    }).requestAccessToken();
+  });
+}
+async function gfetch(url, opt={}){
+  const r = await fetch(url, {...opt, headers:{...(opt.headers||{}), Authorization:"Bearer "+G.token}});
+  if (r.status === 401){ G.token = null; throw new Error("Google sessiyasi tugadi — qayta ulaning."); }
+  if (!r.ok) throw Object.assign(new Error("Drive xatosi: "+r.status), {status:r.status});
+  return r;
+}
+// Drive'dagi fayl: {id, modifiedTime} yoki null
+async function findFile(){
+  let f = null;
+  if (G.fileId){
+    try { f = await gfetch(`https://www.googleapis.com/drive/v3/files/${G.fileId}?fields=id,trashed,modifiedTime`).then(r=>r.json()); if (f.trashed) f = null; }
+    catch(e){ if (e.status !== 404) throw e; }
+  }
+  if (!f){
+    const q = encodeURIComponent(`name='${DRIVE_FILE}' and trashed=false`);
+    const j = await gfetch(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime%20desc&fields=files(id,modifiedTime)`).then(r=>r.json());
+    f = j.files?.[0] || null;
+  }
+  G.fileId = f ? f.id : null;
+  G.fileId ? localStorage.setItem("xarajat_drive_fid", G.fileId) : localStorage.removeItem("xarajat_drive_fid");
+  return f;
+}
+const REV = "xarajat_drive_rev", DIRTY = "xarajat_dirty";
+const synced = t => { localStorage.setItem(REV, t); localStorage.removeItem(DIRTY); };
+async function driveUpload(){
+  dStatus("⏳ Drive'ga saqlanmoqda…");
+  S.lastBackup = S.lastDrive = new Date().toISOString();
+  const body = JSON.stringify(backupObject());
+  let f;
+  if (G.fileId){
+    f = await gfetch(`https://www.googleapis.com/upload/drive/v3/files/${G.fileId}?uploadType=media&fields=id,modifiedTime`, {method:"PATCH", headers:{"Content-Type":"application/json"}, body}).then(r=>r.json());
+  } else {
+    const fd = new FormData();
+    fd.append("metadata", new Blob([JSON.stringify({name:DRIVE_FILE, mimeType:"application/json"})], {type:"application/json"}));
+    fd.append("file", new Blob([body], {type:"application/json"}));
+    f = await gfetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,modifiedTime", {method:"POST", body:fd}).then(r=>r.json());
+    G.fileId = f.id; localStorage.setItem("xarajat_drive_fid", f.id);
+  }
+  synced(f.modifiedTime);
+  save(true); render();
+}
+
+// Ikki qurilmadagi ma'lumotni birlashtirish: yozuvlar id bo'yicha qo'shiladi, o'chirilganlari (S.del) ikkala tomonda ham o'chadi
+function mergeData(L, R, localWins){
+  const del = new Set([...(L.del||[]), ...(R.del||[])]);
+  const byId = (a,b) => { const m = new Map(); [...a, ...b].forEach(x=>m.set(x.id, x)); return [...m.values()].filter(x=>!del.has(x.id)); };
+  const base = localWins ? {...R, ...L} : {...L, ...R};      // byudjet, limitlar kabi sozlamalar: oxirgi o'zgargan tomon ustun
+  const out = {...base, del:[...del]};
+  out.cards = byId(L.cards||[], R.cards||[]);
+  out.exp = byId(L.exp||[], R.exp||[]);
+  out.inc = byId(L.inc||[], R.inc||[]);
+  const cm = new Map(); [...(L.cats||[]), ...(R.cats||[])].forEach(c=>cm.set(c.name, c));
+  out.cats = [...cm.values()].filter(c=>!del.has("cat:"+c.name));
+  out.limits = localWins ? {...(R.limits||{}), ...(L.limits||{})} : {...(L.limits||{}), ...(R.limits||{})};
+  const names = new Set([...out.cats.map(c=>c.name), "Boshqa"]);
+  Object.keys(out.limits).forEach(k=>{ if (!names.has(k)) delete out.limits[k]; });
+  out.exp.forEach(x=>{ if (!names.has(x.cat)) x.cat = "Boshqa"; });
+  const cids = new Set(out.cards.map(c=>c.id));
+  [...out.exp, ...out.inc].forEach(x=>{ if (x.card && !cids.has(x.card)) x.card = ""; });
+  out.lastBackup = [L.lastBackup, R.lastBackup].filter(Boolean).sort().pop();
+  out.lastDrive = [L.lastDrive, R.lastDrive].filter(Boolean).sort().pop();
+  return out;
+}
+let syncing = null;
+async function driveSync(){
+  if (syncing) return syncing;
+  syncing = (async ()=>{
+    dStatus("⏳ Drive bilan sinxronlanmoqda…");
+    const remote = await findFile();
+    const dirty = localStorage.getItem(DIRTY) === "1";
+    if (remote && remote.modifiedTime !== localStorage.getItem(REV)){
+      // Drive'dagi fayl boshqa qurilmada o'zgargan — avval uni olib, birlashtiramiz
+      const j = await gfetch(`https://www.googleapis.com/drive/v3/files/${remote.id}?alt=media`).then(r=>r.json());
+      if (j && j.app==="xarajatlar" && j.data){
+        const merged = mergeData(JSON.parse(JSON.stringify(S)), j.data, dirty);
+        Object.keys(S).forEach(k=>delete S[k]); Object.assign(S, {cards:[], exp:[], inc:[], budget:0, limits:{}}, merged);
+        if (!S.cats) S.cats = CATS.filter(c=>c!=="Boshqa").map(name=>({name, kw:KEYWORDS[name]||[]}));
+        $("budget").value = S.budget || "";
+        save(true); render();
+        if (!dirty){ synced(remote.modifiedTime); return; }
+      }
+    }
+    if (dirty || !remote) await driveUpload();
+  })();
+  try { await syncing; } finally { syncing = null; driveIdle(); }
+}
+async function connectAndSync(){
+  try { if (!tokenOk()) await driveConnect(); await driveSync(); } catch(e){ driveErr(e); }
+}
+const driveErr = e => { driveIdle(); dStatus("❌ " + e.message, true); };
+$("dConnect").onclick = connectAndSync;
+$("dUpload").onclick = connectAndSync;
+$("dDownload").onclick = async ()=>{
+  try {
+    if (!tokenOk()) await driveConnect();
+    dStatus("⏳ Drive'dan o'qilmoqda…");
+    const remote = await findFile();
+    if (!remote){ driveIdle(); return alert("Drive'da hali zaxira nusxa yo'q. Avval \"Sinxronlash\"ni bosing."); }
+    const j = await gfetch(`https://www.googleapis.com/drive/v3/files/${remote.id}?alt=media`).then(r=>r.json());
+    if (applyBackup(j)) synced(remote.modifiedTime);
+    driveIdle();
+  } catch(e){ driveErr(e); }
+};
+function scheduleAutoSync(){
+  if (localStorage.getItem("xarajat_drive_auto") !== "1") return;
+  if (!tokenOk()){ dStatus("⚠️ Avto-saqlash to'xtab turibdi — \"Ulanish\"ni bosing (Google sessiyasi har 1 soatda tugaydi).", true); return; }
+  clearTimeout(G.timer);
+  dStatus("⏳ O'zgarishlar Drive'ga saqlanadi…");
+  G.timer = setTimeout(()=>driveSync().catch(driveErr), 1500);
+}
+// Boshqa ilovadan / qurilmadan qaytganda Drive'dagi yangiliklarni olish
+document.addEventListener("visibilitychange", ()=>{
+  if (document.visibilityState === "visible" && tokenOk() && localStorage.getItem("xarajat_drive_auto") === "1") driveSync().catch(driveErr);
+});
+function renderBackupWarn(){
+  const el = $("backupWarn");
+  if (!S.exp.length && !S.inc.length){ el.style.display = "none"; return; }
+  const days = S.lastBackup ? Math.floor((Date.now()-new Date(S.lastBackup))/864e5) : null;
+  if (days !== null && days < 7){ el.style.display = "none"; return; }
+  el.style.display = "flex";
+  el.innerHTML = `<span style="flex:1">⚠️ ${days===null ? "Hali birorta ham zaxira nusxa olinmagan." : `Oxirgi zaxira nusxa ${days} kun oldin olingan.`} Brauzer ma'lumotlari tozalansa, yozuvlar yo'qolishi mumkin.</span><button id="warnBackup">Hozir nusxa olish</button>`;
+  $("warnBackup").onclick = doBackup;
+}
+
+// ===== Oylar bo'yicha grafik =====
+const OYLAR = ["yan","fev","mar","apr","may","iyun","iyul","avg","sen","okt","noy","dek"];
+const OYLAR_TO = ["Yanvar","Fevral","Mart","Aprel","May","Iyun","Iyul","Avgust","Sentabr","Oktabr","Noyabr","Dekabr"];
+let chartTable = false;
+const NO_HOVER = matchMedia("(hover: none)").matches;
+function monthKeys(endYm, n){
+  const [y,m] = endYm.split("-").map(Number), out = [];
+  for (let i=n-1; i>=0; i--){ const d = new Date(y, m-1-i, 1); out.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`); }
+  return out;
+}
+const shortFmt = v => v>=1e6 ? (v/1e6).toLocaleString("ru-RU",{maximumFractionDigits:1})+" mln" : v>=1e3 ? Math.round(v/1e3)+" ming" : String(Math.round(v));
+// O'q maksimumi: 4 ta teng bo'lakning har biri yaxlit son bo'lsin (masalan 400 ming, 2,5 mln)
+function niceMax(v){ if (v<=0) return 4e6; const q = v/4, p = 10**Math.floor(Math.log10(q)); return 4*[1,2,2.5,5,10].map(s=>s*p).find(s=>s>=q); }
+function barPath(x,y,w,h){
+  if (h<=0.5) return "";
+  const r = Math.min(4, h, w/2);
+  return `M${x},${y+h}V${y+r}Q${x},${y} ${x+r},${y}H${x+w-r}Q${x+w},${y} ${x+w},${y+r}V${y+h}Z`;
+}
+function renderChart(){
+  const keys = monthKeys($("month").value, +$("chN").value);
+  const data = keys.map(k=>({k,
+    inc: S.inc.filter(x=>x.date.startsWith(k)).reduce((s,x)=>s+x.amt,0),
+    exp: S.exp.filter(x=>x.date.startsWith(k)).reduce((s,x)=>s+x.amt,0)}));
+  const body = $("chBody"), tip = $("chTip");
+  tip.style.display = "none"; tip.dataset.i = "";
+  $("chView").textContent = chartTable ? "Grafik ko'rinishi" : "Jadval ko'rinishi";
+  if (!data.some(d=>d.inc||d.exp)){ body.innerHTML = `<div class="mut" style="padding:30px 0;text-align:center">Bu davrda hali yozuv yo'q</div>`; return; }
+  const label = (k,full) => full ? `${OYLAR_TO[+k.slice(5)-1]} ${k.slice(0,4)}` : OYLAR[+k.slice(5)-1];
+  if (chartTable){
+    body.innerHTML = `<table><tr><th>Oy</th><th class="n">Daromad</th><th class="n">Xarajat</th><th class="n">Balans</th></tr>` +
+      data.slice().reverse().map(d=>{ const b=d.inc-d.exp; return `<tr><td>${label(d.k,true)}</td><td class="n">${fmt(d.inc)}</td><td class="n">${fmt(d.exp)}</td><td class="n" style="color:${b<0?"var(--red)":b>0?"var(--green)":"inherit"}">${b>0?"+":b<0?"−":""}${fmt(Math.abs(b))}</td></tr>`; }).join("") + `</table>`;
+    return;
+  }
+  const W = Math.max(body.clientWidth || 800, 240), H = 260, ml = 64, mr = 8, mt = 10, mb = 34;
+  const pw = W-ml-mr, ph = H-mt-mb, n = data.length, gw = pw/n;
+  const max = niceMax(Math.max(...data.map(d=>Math.max(d.inc,d.exp))));
+  const yv = v => mt + ph - v/max*ph;
+  const bw = Math.max(3, Math.min(26, (gw*0.72-2)/2));
+  const step = Math.ceil(n / Math.max(1, Math.floor(pw/48)));   // tor ekranda oy nomlarini siyraklashtirish
+  let s = `<svg width="${W}" height="${H}" style="display:block" role="img" aria-label="Oylar bo'yicha daromad va xarajat">`;
+  for (let i=0;i<=4;i++){ const v = max*i/4, y = yv(v);
+    s += `<line x1="${ml}" x2="${W-mr}" y1="${y}" y2="${y}" stroke="${i?"var(--grid)":"#c9ced8"}"/><text x="${ml-8}" y="${y+4}" text-anchor="end">${i?shortFmt(v):"0"}</text>`; }
+  const sel = $("month").value;
+  data.forEach((d,i)=>{
+    const cx = ml + gw*i + gw/2;
+    s += `<rect class="band" data-i="${i}" x="${ml+gw*i+1}" y="${mt}" width="${gw-2}" height="${ph}" fill="#f1f4fa" opacity="0"/>`;
+    s += `<path d="${barPath(cx-1-bw, yv(d.inc), bw, mt+ph-yv(d.inc))}" fill="var(--s-inc)"/>`;
+    s += `<path d="${barPath(cx+1, yv(d.exp), bw, mt+ph-yv(d.exp))}" fill="var(--s-exp)"/>`;
+    const showLbl = (n-1-i) % step === 0;
+    const lbl = OYLAR[+d.k.slice(5)-1], yr = (showLbl && (i < step || d.k.endsWith("-01")) && gw*step >= 56) ? ` '${d.k.slice(2,4)}` : "";
+    if (showLbl) s += `<text x="${cx}" y="${H-mb+18}" text-anchor="middle" style="${d.k===sel?"font-weight:700;fill:var(--ink)":""}">${lbl}${yr}</text>`;
+  });
+  data.forEach((d,i)=>{ s += `<rect class="hit" data-i="${i}" x="${ml+gw*i}" y="0" width="${gw}" height="${H}" fill="transparent"/>`; });
+  body.innerHTML = s + `</svg>`;
+  const svg = body.querySelector("svg");
+  svg.querySelectorAll(".hit").forEach(r=>{
+    const i = +r.dataset.i, d = data[i], band = svg.querySelector(`.band[data-i="${i}"]`);
+    r.onmouseenter = ()=>{
+      band.setAttribute("opacity","1");
+      const b = d.inc-d.exp;
+      tip.innerHTML = `<div style="font-weight:600;margin-bottom:4px">${label(d.k,true)}</div>
+        <div class="r"><span><span class="sw" style="background:var(--s-inc)"></span>Daromad</span><span>${fmt(d.inc)}</span></div>
+        <div class="r"><span><span class="sw" style="background:var(--s-exp)"></span>Xarajat</span><span>${fmt(d.exp)}</span></div>
+        <div class="r" style="border-top:1px solid var(--line);margin-top:4px;padding-top:4px"><span>Balans</span><span style="color:${b<0?"var(--red)":b>0?"var(--green)":"inherit"}">${b>0?"+":b<0?"−":""}${fmt(Math.abs(b))}</span></div>`;
+      tip.style.display = "block";
+      const cx = ml + gw*i + gw/2, tw = tip.offsetWidth;
+      tip.style.left = Math.min(Math.max(cx - tw/2, 0), W - tw) + "px";
+      tip.style.top = Math.max(yv(Math.max(d.inc,d.exp)) - tip.offsetHeight - 10, 0) + "px";
+    };
+    r.onmouseleave = ()=>{ band.setAttribute("opacity","0"); tip.style.display = "none"; };
+    // Telefonda: 1-bosish — tafsilot, shu ustunni 2-marta bosish — oyni tanlash
+    r.onclick = ()=>{ if (NO_HOVER && tip.dataset.i !== String(i)){ r.onmouseenter(); tip.dataset.i = i; return; } $("month").value = d.k; render(); };
+  });
+}
+// ===== Kategoriyalar bo'yicha oylik grafik =====
+const CAT_COLORS = ["#257de0","#f47230","#00b894","#f2a600","#ee7fac","#008a17","#6a4ce2"], REST = "Qolganlari", REST_COLOR = "#b4b9c4";
+let ccTable = false;
+function renderCatChart(){
+  // Rang kategoriyaga barcha vaqt bo'yicha bog'lanadi — davr o'zgarsa ranglar o'zgarmaydi
+  const allTot = {}; S.exp.forEach(x=>allTot[x.cat]=(allTot[x.cat]||0)+x.amt);
+  const top = Object.entries(allTot).sort((a,b)=>b[1]-a[1]).slice(0,7).map(e=>e[0]);
+  const colorOf = c => c===REST ? REST_COLOR : (top.indexOf(c)>=0 ? CAT_COLORS[top.indexOf(c)] : REST_COLOR);
+
+  const selEl = $("ccCat"), prev = selEl.value;
+  selEl.innerHTML = `<option value="">Barcha kategoriyalar</option>` + allCats().map(c=>`<option>${esc(c)}</option>`).join("");
+  selEl.value = allCats().includes(prev) ? prev : "";
+  const one = selEl.value;
+
+  const keys = monthKeys($("month").value, +$("ccN").value);
+  const series = one ? [one] : [...top];
+  const data = keys.map(k=>{
+    const row = {k, v:{}}; series.forEach(s=>row.v[s]=0);
+    S.exp.forEach(x=>{ if (!x.date.startsWith(k)) return;
+      const s = one ? (x.cat===one ? one : null) : (top.includes(x.cat) ? x.cat : REST);
+      if (s) row.v[s] = (row.v[s]||0) + x.amt; });
+    row.total = Object.values(row.v).reduce((a,b)=>a+b,0);
+    return row;
+  });
+  if (!one && data.some(d=>d.v[REST])) series.push(REST);
+  const used = series.filter(s=>data.some(d=>d.v[s]));
+  const lim = one ? S.limits[one] : 0;
+
+  const body = $("ccBody"), tip = $("ccTip");
+  tip.style.display = "none"; tip.dataset.i = "";
+  $("ccView").textContent = ccTable ? "Grafik ko'rinishi" : "Jadval ko'rinishi";
+  $("ccLegend").innerHTML = used.length>=2 ? used.map(s=>`<span><span class="sw" style="background:${colorOf(s)}"></span>${esc(s)}</span>`).join("") : "";
+  if (!used.length){ body.innerHTML = `<div class="mut" style="padding:30px 0;text-align:center">Bu davrda ${one?`"${esc(one)}" bo'yicha `:""}xarajat yo'q</div>`; return; }
+  const label = (k,full) => full ? `${OYLAR_TO[+k.slice(5)-1]} ${k.slice(0,4)}` : OYLAR[+k.slice(5)-1];
+
+  if (ccTable){
+    body.innerHTML = `<div style="overflow:auto"><table><tr><th>Oy</th>${used.map(s=>`<th class="n">${esc(s)}</th>`).join("")}${used.length>1?`<th class="n">Jami</th>`:""}${lim?`<th class="n">Limit</th>`:""}</tr>` +
+      data.slice().reverse().map(d=>`<tr><td>${label(d.k,true)}</td>${used.map(s=>`<td class="n">${d.v[s]?fmt(d.v[s]):"—"}</td>`).join("")}${used.length>1?`<td class="n"><b>${fmt(d.total)}</b></td>`:""}${lim?`<td class="n" style="color:${d.total>lim?"var(--red)":"inherit"}">${d.total>lim?"⚠️ ":""}${fmt(lim)}</td>`:""}</tr>`).join("") + `</table></div>`;
+    return;
+  }
+  const W = Math.max(body.clientWidth || 800, 240), H = 280, ml = 64, mr = 8, mt = 10, mb = 34;
+  const pw = W-ml-mr, ph = H-mt-mb, n = data.length, gw = pw/n;
+  const max = niceMax(Math.max(lim||0, ...data.map(d=>d.total)));
+  const yv = v => mt + ph - v/max*ph;
+  const bw = Math.max(4, Math.min(40, gw*0.6));
+  const step = Math.ceil(n / Math.max(1, Math.floor(pw/48)));
+  const sel = $("month").value;
+  let s = `<svg width="${W}" height="${H}" style="display:block" role="img" aria-label="Kategoriyalar bo'yicha oylik xarajat">`;
+  for (let i=0;i<=4;i++){ const v = max*i/4, y = yv(v);
+    s += `<line x1="${ml}" x2="${W-mr}" y1="${y}" y2="${y}" stroke="${i?"var(--grid)":"#c9ced8"}"/><text x="${ml-8}" y="${y+4}" text-anchor="end">${i?shortFmt(v):"0"}</text>`; }
+  data.forEach((d,i)=>{
+    const cx = ml + gw*i + gw/2, x = cx - bw/2;
+    s += `<rect class="band" data-i="${i}" x="${ml+gw*i+1}" y="${mt}" width="${gw-2}" height="${ph}" fill="#f1f4fa" opacity="0"/>`;
+    const segs = used.filter(sr=>d.v[sr]>0);
+    let acc = 0;
+    segs.forEach((sr,j)=>{
+      const y0 = yv(acc), y1 = yv(acc + d.v[sr]); acc += d.v[sr];
+      const gap = j>0 ? 2 : 0;                       // segmentlar orasida 2px oraliq
+      const h = Math.max(0, y0 - y1 - gap);
+      if (h < 0.5) return;
+      s += j===segs.length-1 ? `<path d="${barPath(x, y1, bw, h)}" fill="${colorOf(sr)}"/>` : `<rect x="${x}" y="${y1}" width="${bw}" height="${h}" fill="${colorOf(sr)}"/>`;
+    });
+    const showLbl = (n-1-i) % step === 0;
+    const yr = (showLbl && (i < step || d.k.endsWith("-01")) && gw*step >= 56) ? ` '${d.k.slice(2,4)}` : "";
+    if (showLbl) s += `<text x="${cx}" y="${H-mb+18}" text-anchor="middle" style="${d.k===sel?"font-weight:700;fill:var(--ink)":""}">${OYLAR[+d.k.slice(5)-1]}${yr}</text>`;
+  });
+  if (lim){ const y = yv(lim);
+    s += `<line x1="${ml}" x2="${W-mr}" y1="${y}" y2="${y}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="5 4"/><text x="${W-mr}" y="${y-5}" text-anchor="end" style="fill:var(--ink)">limit ${shortFmt(lim)}</text>`; }
+  data.forEach((d,i)=>{ s += `<rect class="hit" data-i="${i}" x="${ml+gw*i}" y="0" width="${gw}" height="${H}" fill="transparent"/>`; });
+  body.innerHTML = s + `</svg>`;
+  const svg = body.querySelector("svg");
+  svg.querySelectorAll(".hit").forEach(r=>{
+    const i = +r.dataset.i, d = data[i], band = svg.querySelector(`.band[data-i="${i}"]`);
+    r.onmouseenter = ()=>{
+      band.setAttribute("opacity","1");
+      const rows = used.filter(sr=>d.v[sr]>0).reverse();
+      tip.innerHTML = `<div style="font-weight:600;margin-bottom:4px">${label(d.k,true)}</div>` +
+        (rows.length ? rows.map(sr=>`<div class="r"><span><span class="sw" style="background:${colorOf(sr)}"></span>${esc(sr)}</span><span>${fmt(d.v[sr])}</span></div>`).join("") : `<div class="mut">Xarajat yo'q</div>`) +
+        (rows.length>1 ? `<div class="r" style="border-top:1px solid var(--line);margin-top:4px;padding-top:4px"><span>Jami</span><b>${fmt(d.total)}</b></div>` : "") +
+        (lim ? `<div class="r" style="margin-top:2px"><span>Limit</span><span style="color:${d.total>lim?"var(--red)":"var(--green)"}">${d.total>lim?`+${fmt(d.total-lim)} oshdi`:`qoldi ${fmt(lim-d.total)}`}</span></div>` : "");
+      tip.style.display = "block";
+      const cx = ml + gw*i + gw/2, tw = tip.offsetWidth;
+      tip.style.left = Math.min(Math.max(cx - tw/2, 0), W - tw) + "px";
+      tip.style.top = Math.max(yv(d.total) - tip.offsetHeight - 10, 0) + "px";
+    };
+    r.onmouseleave = ()=>{ band.setAttribute("opacity","0"); tip.style.display = "none"; };
+    // Telefonda: 1-bosish — tafsilot, shu ustunni 2-marta bosish — oyni tanlash
+    r.onclick = ()=>{ if (NO_HOVER && tip.dataset.i !== String(i)){ r.onmouseenter(); tip.dataset.i = i; return; } $("month").value = d.k; render(); };
+  });
+}
+$("ccCat").onchange = renderCatChart;
+$("ccN").onchange = renderCatChart;
+$("ccView").onclick = ()=>{ ccTable = !ccTable; renderCatChart(); };
+window.addEventListener("resize", ()=>{ clearTimeout(window._rsz2); window._rsz2 = setTimeout(renderCatChart, 150); });
+
+$("chN").onchange = renderChart;
+$("chView").onclick = ()=>{ chartTable = !chartTable; renderChart(); };
+let rsz; window.addEventListener("resize", ()=>{ clearTimeout(rsz); rsz = setTimeout(renderChart, 150); });
+
+function render(){
+  renderBackupWarn();
+  renderChart();
+  renderCatChart();
+  const ym = $("month").value;
+  const cardLabel = id => { const c=S.cards.find(c=>c.id===id); return c?`${c.name} •••• ${c.last4}`:"Kartasiz / naqd"; };
+  $("cards").innerHTML = S.cards.length ? S.cards.map(c=>`<span class="chip">${esc(c.name)} •••• ${c.last4}<button class="x" onclick="delCard('${c.id}')">✕</button></span>`).join("") : `<div class="mut">Hali karta qo'shilmagan</div>`;
+  const selCat = $("eCat").value;
+  $("eCat").innerHTML = allCats().map(c=>`<option>${esc(c)}</option>`).join("");
+  if (allCats().includes(selCat)) $("eCat").value = selCat;
+  const limInput = n => `<input type="number" min="0" step="10000" placeholder="limit yo'q" style="width:130px;padding:4px 8px" data-cat="${esc(n)}" value="${S.limits[n]||""}" onchange="setLimit(this)">`;
+  $("cats").innerHTML = `<tr><th>Kategoriya</th><th class="n">Oylik limit</th><th></th></tr>` +
+    S.cats.map((c,i)=>`<tr><td title="${esc(c.kw.join(", "))}">${esc(c.name)}</td><td class="n">${limInput(c.name)}</td><td><button class="x" onclick="delCat(${i})">✕</button></td></tr>`).join("") +
+    `<tr><td>Boshqa</td><td class="n">${limInput("Boshqa")}</td><td></td></tr>`;
+  const cardOpts = `<option value="">Kartasiz / naqd</option>` + S.cards.map(c=>`<option value="${c.id}">${esc(c.name)} •••• ${c.last4}</option>`).join("");
+  for (const id of ["eCard","iCard"]){ const v = $(id).value; $(id).innerHTML = cardOpts; if ([...$(id).options].some(o=>o.value===v)) $(id).value = v; }
+  const srcs = [...new Set([...INC_SRC, ...S.inc.map(x=>x.src)])];
+  $("srcList").innerHTML = srcs.map(s=>`<option value="${esc(s)}">`).join("");
+
+  const curInc = S.inc.filter(x=>x.date.startsWith(ym));
+  const incTotal = curInc.reduce((s,x)=>s+x.amt,0);
+  $("bySrc").innerHTML = barTable(sumBy(curInc,"src"), incTotal, k=>k, "var(--green)");
+
+  const cur = S.exp.filter(x=>x.date.startsWith(ym));
+  const total = cur.reduce((s,x)=>s+x.amt,0);
+  const [y,m] = ym.split("-").map(Number);
+  const daysInMonth = new Date(y,m,0).getDate();
+  const isCur = ym === today.slice(0,7);
+  const days = isCur ? +today.slice(8,10) : daysInMonth;
+  const prevYm = new Date(y,m-2,1); const pk = `${prevYm.getFullYear()}-${String(prevYm.getMonth()+1).padStart(2,"0")}`;
+  const prevTotal = S.exp.filter(x=>x.date.startsWith(pk)).reduce((s,x)=>s+x.amt,0);
+
+  $("kTotal").textContent = fmt(total);
+  $("kInc").textContent = fmt(incTotal);
+  const bal = incTotal - total;
+  $("kBal").textContent = (bal>0?"+":"") + fmt(bal);
+  $("kBal").style.color = bal<0 ? "var(--red)" : bal>0 ? "var(--green)" : "";
+  $("kSave").textContent = incTotal ? (bal>=0 ? `Daromadning ${Math.round(bal/incTotal*100)}% tejaldi` : `Daromaddan ${fmt(-bal)} ko'p sarflandi`) : "";
+  $("kAvg").textContent = fmt(total/days);
+  if (S.budget){
+    const left = S.budget-total;
+    $("kLeft").textContent = fmt(left);
+    $("kLeft").style.color = left<0 ? "var(--red)" : "var(--green)";
+  } else { $("kLeft").textContent = "—"; $("kLeft").style.color=""; }
+  if (prevTotal){
+    const d = (total-prevTotal)/prevTotal*100;
+    $("kPrev").textContent = (d>0?"+":"") + d.toFixed(0) + "%";
+    $("kPrev").style.color = d>0 ? "var(--red)" : "var(--green)";
+  } else { $("kPrev").textContent = "—"; $("kPrev").style.color=""; }
+
+  $("byCat").innerHTML = catTable(cur, total);
+  $("byCard").innerHTML = barTable(sumBy(cur,"card"), total, cardLabel);
+  const sorted = [...cur.map(x=>({...x, inc:false, k:x.cat})), ...curInc.map(x=>({...x, inc:true, k:x.src}))].sort((a,b)=>b.date.localeCompare(a.date));
+  $("list").innerHTML = sorted.length
+    ? `<tr><th>Sana</th><th>Tur</th><th>Kategoriya / manba</th><th>Karta</th><th>Izoh</th><th class="n">Summa</th><th></th></tr>` +
+      sorted.map(x=>`<tr><td>${x.date}</td><td>${x.inc?'<span style="color:var(--green)">Daromad</span>':"Xarajat"}</td><td>${esc(x.k)}</td><td>${esc(cardLabel(x.card))}</td><td>${esc(x.note)}</td>
+        <td class="n" style="color:${x.inc?"var(--green)":"inherit"}">${x.inc?"+":"−"}${fmt(x.amt)}</td><td><button class="x" onclick="${x.inc?"delInc":"delExp"}('${x.id}')">✕</button></td></tr>`).join("")
+    : `<tr><td class="mut">Bu oyda hali yozuv yo'q</td></tr>`;
+}
+render();
+driveIdle();
+</script>
+</body>
+</html>
