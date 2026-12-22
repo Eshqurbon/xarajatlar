@@ -118,13 +118,33 @@
     #schedTbl td:nth-child(5){grid-row:2;grid-column:3;font-size:13px}
     #schedTbl td:nth-child(5)::before{content:"qoldiq "}
   }
+  /* Telefon: pastki menyu — bir vaqtda bitta bo'lim guruhi ko'rinadi */
+  #tabbar{display:none}
+  @media (max-width:760px){
+    body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+    body[data-tab="home"] main>[data-tab]:not([data-tab="home"]){display:none}
+    body[data-tab="rec"] main>[data-tab]:not([data-tab="rec"]){display:none}
+    body[data-tab="pay"] main>[data-tab]:not([data-tab="pay"]){display:none}
+    body[data-tab="goal"] main>[data-tab]:not([data-tab="goal"]){display:none}
+    body[data-tab="chart"] main>[data-tab]:not([data-tab="chart"]){display:none}
+    body[data-tab="set"] main>[data-tab]:not([data-tab="set"]){display:none}
+    body:not([data-tab="home"]) header>div:nth-of-type(2){display:none}          /* byudjet — faqat Asosiy da */
+    body:not([data-tab="set"]) header>div:last-of-type{display:none!important}             /* zaxira tugmalari — Sozlama da */
+    #tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:50;background:#fff;border-top:1px solid var(--line);
+      padding:4px 2px calc(4px + env(safe-area-inset-bottom));box-shadow:0 -2px 10px rgba(0,0,0,.05)}
+    #tabbar button{flex:1;min-width:0;background:none;border:none;color:var(--mut);font-size:11px;padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:1px;position:relative;border-radius:8px}
+    #tabbar button span{font-size:20px;line-height:1.1;filter:grayscale(1);opacity:.7}
+    #tabbar button.on{color:var(--acc);font-weight:600;background:#eef4fd}
+    #tabbar button.on span{filter:none;opacity:1}
+    #payDot{position:absolute;top:2px;right:calc(50% - 18px);width:9px;height:9px;border-radius:50%;background:var(--red);border:2px solid #fff}
+  }
 </style>
 </head>
 <body>
 <header>
   <h1>💳 Oylik daromad va xarajatlar hisobi</h1>
   <div><label for="month">Oy</label><input type="month" id="month"></div>
-  <div><label for="budget">Oylik byudjet (so'm)</label><input type="number" id="budget" min="0" step="0.01" inputmode="decimal" placeholder="masalan 5000000"></div>
+  <div><label for="budget">Oylik byudjet (so'm)</label><input type="text" id="budget" inputmode="decimal" autocomplete="off" class="money" placeholder="masalan 5000000"></div>
   <div style="display:flex;gap:8px;align-self:end">
     <button class="ghost" id="backupBtn" title="Kartalar, kategoriyalar, limitlar, byudjet va barcha xarajatlar">💾 Zaxira nusxa olish</button>
     <button class="ghost" id="restoreBtn">♻️ Tiklash</button>
@@ -136,7 +156,7 @@
 <div id="billWarn" class="note" style="display:none;max-width:1060px;margin:16px auto 0;align-items:center;gap:10px;background:#fdecea;border-color:#f3c1bc"></div>
 
 <main>
-  <div class="kpis wide" style="grid-column:1/-1">
+  <div class="kpis wide" style="grid-column:1/-1" data-tab="home">
     <div class="kpi"><div class="l">Shu oy daromad</div><div class="v" id="kInc" style="color:var(--green)">0</div></div>
     <div class="kpi"><div class="l">Shu oy jami xarajat</div><div class="v" id="kTotal">0</div></div>
     <div class="kpi"><div class="l">Balans (daromad − xarajat)</div><div class="v" id="kBal">0</div><div class="l" id="kSave"></div></div>
@@ -145,19 +165,19 @@
     <div class="kpi"><div class="l">O'tgan oyga nisbatan</div><div class="v" id="kPrev">—</div></div>
   </div>
 
-  <section class="wide" id="billSec">
+  <section class="wide" id="billSec" data-tab="pay">
     <h2>⏰ Oylik to'lovlar va daromadlar</h2>
     <div class="row">
       <div><label for="bKind">Turi</label><select id="bKind"><option value="">To'lov (xarajat)</option><option value="inc">Daromad (oylik, avans)</option></select></div>
       <div><label for="bName">Nomi</label><input id="bName" placeholder="masalan Kredit, Internet, Ijara"></div>
-      <div><label for="bAmt">Summa (so'm)</label><input type="number" id="bAmt" min="0" step="0.01" inputmode="decimal"></div>
+      <div><label for="bAmt">Summa (so'm)</label><input type="text" id="bAmt" inputmode="decimal" autocomplete="off" class="money"></div>
       <div><label for="bDay">Har oyning nechanchi kuni</label><input type="number" id="bDay" min="1" max="31" placeholder="1–31"></div>
       <div><label for="bCat" id="bCatLbl">Kategoriya</label><select id="bCat"></select></div>
       <div><label for="bCard">Karta</label><select id="bCard"></select></div>
       <div><label for="bFrom">Birinchi to'lov oyi</label><input type="month" id="bFrom"></div>
       <div><label for="bCount">Necha oy (ixtiyoriy)</label><input type="number" id="bCount" min="1" max="600" placeholder="cheksiz"></div>
-      <div id="bTotalBox"><label for="bTotal">Umumiy summa / qarz (ixtiyoriy)</label><input type="number" id="bTotal" min="0" step="0.01" inputmode="decimal" placeholder="so'm"></div>
-      <div id="bFineBox"><label for="bFine">Kechikish penyasi, kuniga (ixtiyoriy)</label><input type="number" id="bFine" min="0" step="0.01" inputmode="decimal" placeholder="so'm"></div>
+      <div id="bTotalBox"><label for="bTotal">Umumiy summa / qarz (ixtiyoriy)</label><input type="text" id="bTotal" inputmode="decimal" autocomplete="off" class="money" placeholder="so'm"></div>
+      <div id="bFineBox"><label for="bFine">Kechikish penyasi, kuniga (ixtiyoriy)</label><input type="text" id="bFine" inputmode="decimal" autocomplete="off" class="money" placeholder="so'm"></div>
       <div><button id="addBill">Qo'shish</button></div>
     </div>
     <div id="billSum" class="mut" style="margin-bottom:6px"></div>
@@ -171,13 +191,13 @@
     <div class="mut" style="margin-top:8px">"To'landi" — to'lov xarajatlarga, "Tushdi" — pul daromadlarga yoziladi (summani o'zgartirish mumkin). Oylik ikki qismda tushsa, ikkita daromad qo'shing: masalan "Avans" 20-kuni va "Oylik qolgani" 7-kuni. Eslatma vosita ochilganda ko'rinadi; vosita yopiq bo'lganda ham telefoningiz eslatishi uchun 📅 tugmasi bilan Google Kalendarga qo'shing.</div>
   </section>
 
-  <section class="wide" id="goalSec">
+  <section class="wide" id="goalSec" data-tab="goal">
     <h2>🎯 Jamg'arma maqsadlari</h2>
     <div class="row">
       <div><label for="gName">Maqsad</label><input id="gName" placeholder="masalan Mashina, Ta'til, Zaxira fond"></div>
-      <div><label for="gTarget">Kerakli summa (so'm)</label><input type="number" id="gTarget" min="0" step="0.01" inputmode="decimal"></div>
+      <div><label for="gTarget">Kerakli summa (so'm)</label><input type="text" id="gTarget" inputmode="decimal" autocomplete="off" class="money"></div>
       <div><label for="gDeadline">Muddat (ixtiyoriy)</label><input type="month" id="gDeadline"></div>
-      <div><label for="gStart">Hozir bor summa (ixtiyoriy)</label><input type="number" id="gStart" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
+      <div><label for="gStart">Hozir bor summa (ixtiyoriy)</label><input type="text" id="gStart" inputmode="decimal" autocomplete="off" class="money" placeholder="0"></div>
       <div><button id="addGoal">Qo'shish</button></div>
     </div>
     <div id="goalSum" class="mut" style="margin-bottom:8px"></div>
@@ -185,7 +205,7 @@
     <div class="mut" style="margin-top:8px">Jamg'armaga qo'yilgan pul xarajat hisoblanmaydi — u balans ostida "jamg'armaga o'tkazildi" bo'lib ko'rinadi.</div>
   </section>
 
-  <section class="wide" id="chartSec">
+  <section class="wide" id="chartSec" data-tab="chart">
     <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:10px">
       <h2 style="margin:0;flex:1">Oylar bo'yicha</h2>
       <div class="legend"><span><span class="sw" style="background:var(--s-inc)"></span>Daromad</span><span><span class="sw" style="background:var(--s-exp)"></span>Xarajat</span></div>
@@ -196,7 +216,7 @@
     <div class="mut" style="margin-top:6px">Ustun ustiga olib borsangiz (telefonda — bir marta bossangiz) — tafsilot; bossangiz (telefonda — yana bir marta) — o'sha oy tanlanadi.</div>
   </section>
 
-  <section class="wide" id="ccSec">
+  <section class="wide" id="ccSec" data-tab="chart">
     <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:10px">
       <h2 style="margin:0;flex:1">Kategoriyalar bo'yicha oylik xarajat</h2>
       <select id="ccCat" style="width:auto"></select>
@@ -208,7 +228,7 @@
     <div class="mut" style="margin-top:6px">"Barcha kategoriyalar"da eng ko'p sarflangan 7 tasi alohida, qolganlari kulrang "Qolganlari" bo'lib ko'rinadi. Bitta kategoriyani tanlasangiz, uning oylik limiti punktir chiziq bilan chiziladi.</div>
   </section>
 
-  <section>
+  <section data-tab="set">
     <h2>Kartalar</h2>
     <div class="row">
       <div><label for="cName">Karta nomi</label><input id="cName" placeholder="masalan Uzcard ish haqi"></div>
@@ -219,23 +239,23 @@
     <div class="note">🔒 Xavfsizlik uchun faqat <b>oxirgi 4 raqam</b> saqlanadi — to'liq raqamni kiritsangiz ham qolgani darhol o'chiriladi. Ma'lumotlar faqat shu brauzerda (localStorage) turadi, hech qayerga yuborilmaydi. CVV, PIN yoki SMS kodni hech qachon kiritmang.</div>
   </section>
 
-  <section>
+  <section data-tab="set">
     <h2>Kategoriyalar</h2>
     <div class="row">
       <div><label for="catName">Yangi kategoriya</label><input id="catName" placeholder="masalan Bolalar"></div>
       <div><label for="catKw">Kalit so'zlar (ixtiyoriy)</label><input id="catKw" placeholder="masalan bog'cha, o'yinchoq"></div>
-      <div><label for="catLim">Oylik limit (ixtiyoriy)</label><input type="number" id="catLim" min="0" step="0.01" inputmode="decimal" placeholder="so'm"></div>
+      <div><label for="catLim">Oylik limit (ixtiyoriy)</label><input type="text" id="catLim" inputmode="decimal" autocomplete="off" class="money" placeholder="so'm"></div>
       <div><button id="addCat">Qo'shish</button></div>
     </div>
     <div style="max-height:260px;overflow:auto"><table id="cats"></table></div>
     <div class="mut">Limitni jadvaldagi maydonda istalgan vaqt o'zgartirish mumkin; bo'sh qoldirsangiz limit yo'q. Kalit so'zlar CSV importda kategoriyani avtomatik tanlash uchun ishlatiladi. O'chirilgan kategoriyadagi xarajatlar "Boshqa"ga o'tadi.</div>
   </section>
 
-  <section>
+  <section data-tab="home">
     <h2>Xarajat qo'shish</h2>
     <div class="row">
       <div><label for="eDate">Sana</label><input type="date" id="eDate"></div>
-      <div><label for="eAmt">Summa (so'm)</label><input type="number" id="eAmt" min="0" step="0.01" inputmode="decimal"></div>
+      <div><label for="eAmt">Summa (so'm)</label><input type="text" id="eAmt" inputmode="decimal" autocomplete="off" class="money"></div>
     </div>
     <div class="row">
       <div><label for="eCat">Kategoriya</label><select id="eCat"></select></div>
@@ -254,11 +274,11 @@
     <div class="mut">Import qilingan yozuvlar tanlangan kartaga va izohdagi so'zlarga qarab kategoriyaga avtomatik bog'lanadi. Faylda manfiy summalar bo'lsa, manfiylari — xarajat, musbatlari — daromad deb olinadi; manfiy summa bo'lmasa, hammasi xarajat.</div>
   </section>
 
-  <section>
+  <section data-tab="home">
     <h2>Daromad qo'shish</h2>
     <div class="row">
       <div><label for="iDate">Sana</label><input type="date" id="iDate"></div>
-      <div><label for="iAmt">Summa (so'm)</label><input type="number" id="iAmt" min="0" step="0.01" inputmode="decimal"></div>
+      <div><label for="iAmt">Summa (so'm)</label><input type="text" id="iAmt" inputmode="decimal" autocomplete="off" class="money"></div>
     </div>
     <div class="row">
       <div><label for="iSrc">Manba</label><input id="iSrc" list="srcList" placeholder="ro'yxatdan tanlang yoki yozing"><datalist id="srcList"></datalist></div>
@@ -272,22 +292,22 @@
     <table id="bySrc"></table>
   </section>
 
-  <section>
+  <section data-tab="rec">
     <h2>Kategoriyalar bo'yicha</h2>
     <table id="byCat"></table>
   </section>
 
-  <section>
+  <section data-tab="rec">
     <h2>Kartalar bo'yicha (xarajat)</h2>
     <table id="byCard"></table>
   </section>
 
-  <section class="wide">
+  <section class="wide" data-tab="rec">
     <h2>Shu oy yozuvlari</h2>
     <table id="list"></table>
   </section>
 
-  <section class="wide" id="driveSec">
+  <section class="wide" id="driveSec" data-tab="set">
     <h2>☁️ Google Drive</h2>
     <div class="row" style="grid-template-columns:2fr auto auto auto">
       <div><label for="gcid">OAuth Client ID</label><input id="gcid" placeholder="1234567890-xxxx.apps.googleusercontent.com"></div>
@@ -300,6 +320,15 @@
     <div class="mut" style="margin-top:6px">Drive'da faqat shu vosita yaratgan <b>xarajatlar-zaxira.json</b> fayliga ruxsat so'raladi — boshqa fayllaringizni ko'ra olmaydi.</div>
   </section>
 </main>
+
+<nav id="tabbar" aria-label="Bo'limlar">
+  <button data-go="home"><span>🏠</span>Asosiy</button>
+  <button data-go="rec"><span>📄</span>Yozuvlar</button>
+  <button data-go="pay"><span>⏰</span>To'lovlar<i id="payDot" hidden></i></button>
+  <button data-go="goal"><span>🎯</span>Maqsad</button>
+  <button data-go="chart"><span>📊</span>Grafik</button>
+  <button data-go="set"><span>⚙️</span>Sozlama</button>
+</nav>
 
 <script>
 const CATS = ["Oziq-ovqat","Transport","Kommunal","Aloqa / internet","Kafe / restoran","Kiyim","Sog'liq","Ta'lim","O'yin-kulgi","Kredit / qarz","Boshqa"];
@@ -320,6 +349,25 @@ const $ = id => document.getElementById(id);
 // Summa: tiyin bo'lsa 2 xona kasr bilan (1 234,50 so'm), butun bo'lsa kasrsiz
 const fmt = n => { const v = Math.round((+n||0)*100)/100; return v.toLocaleString("ru-RU", {minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2}) + " so'm"; };
 // Kiritilgan summani o'qish: bo'sh joy va vergul (1 234,56) ham qabul qilinadi, tiyingacha yaxlitlanadi
+// Summa maydonida yozish paytida xonalarga ajratish: 4500000,5 -> "4 500 000,5"
+const groupNum = str => {
+  const t = String(str).replace(/[^\d.,]/g, ""), i = t.search(/[.,]/);
+  let int = i < 0 ? t : t.slice(0, i);
+  const fr = i < 0 ? null : t.slice(i+1).replace(/[.,]/g, "").slice(0, 2);
+  int = int.replace(/^0+(?=\d)/, "").replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  return fr === null ? int : int + "," + fr;
+};
+const moneyStr = v => v ? groupNum(String(Math.round(v*100)/100).replace(".", ",")) : "";
+document.addEventListener("input", e=>{
+  const el = e.target;
+  if (!el.classList || !el.classList.contains("money")) return;
+  const pos = el.selectionStart ?? el.value.length, keep = el.value.slice(0, pos).replace(/[^\d.,]/g, "").length;
+  const nv = groupNum(el.value);
+  if (nv === el.value) return;
+  el.value = nv;
+  let i = 0, n = 0; while (i < nv.length && n < keep){ if (/[\d,]/.test(nv[i])) n++; i++; }   // kursor o'sha raqam yonida qoladi
+  try { el.setSelectionRange(i, i); } catch(_){}
+}, true);
 const num = v => { const n = parseFloat(String(v ?? "").replace(/\s/g,"").replace(",",".")); return isNaN(n) ? NaN : Math.round(n*100)/100; };
 const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -327,7 +375,7 @@ const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const today = new Date(Date.now() - new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);   // mahalliy sana (Toshkent), UTC emas
 $("month").value = today.slice(0,7);
 $("eDate").value = $("iDate").value = today;
-$("budget").value = S.budget || "";
+$("budget").value = moneyStr(S.budget);
 // Daromadlar
 if (!S.inc) S.inc = [];
 const INC_SRC = ["Ish haqi","Avans","Bonus / mukofot","Qo'shimcha ish","Ijara","Sovg'a","Boshqa"];
@@ -348,9 +396,9 @@ function endEdit(kind){
 window.editRec = (kind, id)=>{
   const r = S[kind].find(x=>x.id===id), f = FORM[kind]; if (!r) return;
   EDIT[kind] = id;
-  $(f.date).value = r.date; $(f.amt).value = r.amt; $(f.k).value = r[f.key]; $(f.card).value = r.card || ""; $(f.note).value = r.note || "";
+  $(f.date).value = r.date; $(f.amt).value = moneyStr(r.amt); $(f.k).value = r[f.key]; $(f.card).value = r.card || ""; $(f.note).value = r.note || "";
   $(f.btn).textContent = "Yangilash"; $(f.cancel).hidden = false;
-  const sec = $(f.btn).closest("section"); sec.classList.add("editing"); sec.scrollIntoView({behavior:"smooth", block:"center"});
+  const sec = $(f.btn).closest("section"); sec.classList.add("editing"); reveal(sec); sec.scrollIntoView({behavior:"smooth", block:"center"});
 };
 window.askDel = (kind, id)=>{
   const r = S[kind].find(x=>x.id===id); if (!r) return;
@@ -476,7 +524,7 @@ window.setBillTotal = id=>{
 // Oyning rejadagi summasi: bank jadvali bo'yicha alohida kiritilgan bo'lsa — o'sha, aks holda oylik summa
 const planAmt = (b, ym) => (b.plan && b.plan[ym] != null) ? b.plan[ym] : b.amt;
 let SCHED = null;                                   // ochiq turgan to'lov jadvali (bill id)
-window.openSched = id=>{ SCHED = id; renderSched(); $("schedBox").scrollIntoView({behavior:"smooth", block:"start"}); };
+window.openSched = id=>{ SCHED = id; renderSched(); reveal($("schedBox")); $("schedBox").scrollIntoView({behavior:"smooth", block:"start"}); };
 window.editPlan = (id, ym)=>{
   const b = S.bills.find(x=>x.id===id); if (!b) return;
   const v = prompt(`${ym.slice(5)}.${ym.slice(0,4)} — rejadagi to'lov summasi (bo'sh qoldirsangiz, oylik summa ${fmt(b.amt)} olinadi):`, planAmt(b, ym));
@@ -487,6 +535,16 @@ window.editPlan = (id, ym)=>{
   if (String(v).trim() && a !== b.amt) b.plan[ym] = a; else delete b.plan[ym];
   b.u = Date.now(); save(); render();
 };
+// ===== Telefon menyusi =====
+function showTab(t){
+  document.body.dataset.tab = t;
+  document.querySelectorAll("#tabbar button").forEach(b=>b.classList.toggle("on", b.dataset.go===t));
+  localStorage.setItem("xarajat_tab", t);
+}
+// Element boshqa bo'limda bo'lsa — avval o'sha bo'limga o'tish (telefonda)
+function reveal(el){ const t = el && el.closest("[data-tab]"); if (t) showTab(t.dataset.tab); }
+document.querySelectorAll("#tabbar button").forEach(b=>b.onclick = ()=>{ showTab(b.dataset.go); window.scrollTo({top:0}); });
+showTab(localStorage.getItem("xarajat_tab") || "home");
 function renderSched(){
   const b = S.bills.find(x=>x.id===SCHED);
   if (!b || !b.count){ $("schedBox").hidden = true; SCHED = null; return; }
@@ -742,7 +800,7 @@ function renderBills(){
   el.style.borderColor = bad ? "#f3c1bc" : "#bfe5cf";
   const fineWarn = soon.filter(b=>b.fine).length ? ` Kechiksa kuniga penya: ${soon.filter(b=>b.fine).map(b=>`${esc(b.name)} — ${fmt(b.fine)}`).join(", ")}.` : "";
   el.innerHTML = `<span style="flex:1">${pastLate.length ? `🔴 O'tgan oylardan to'lanmagan: ${pastLate.map(({b,m})=>`<b>${esc(b.name)}</b> (${m.slice(5)}.${m.slice(0,4)}, ${billStatus(b,m).t.replace(/^\S+ /,"")})`).join(", ")}. ` : ""}${late.length ? `⏰ Muddati o'tgan: ${nm(late)}. ` : ""}${soon.length ? `⏰ Yaqinlashayotgan: ${nm(soon)}.${fineWarn} ` : ""}${incDue.length ? `💰 Daromad: ${nm(incDue)} — tushgan bo'lsa, "Tushdi" ni bosing.` : ""}</span><button id="billGo">Ko'rish</button>`;
-  $("billGo").onclick = ()=>{ $("month").value = pastLate.length ? pastLate[0].m : cur; render(); $("billSec").scrollIntoView({behavior:"smooth"}); };
+  $("billGo").onclick = ()=>{ $("month").value = pastLate.length ? pastLate[0].m : cur; render(); reveal($("billSec")); $("billSec").scrollIntoView({behavior:"smooth"}); };
 }
 $("budget").oninput = e=>{ S.budget = num(e.target.value)||0; save(); render(); };
 $("month").oninput = render;
@@ -841,7 +899,7 @@ function applyBackup(j){
   if (!S.cats) S.cats = CATS.filter(c=>c!=="Boshqa").map(name=>({name, kw:KEYWORDS[name]||[]}));
   S.lastBackup = j.created || S.lastBackup;
   save(true); localStorage.setItem("xarajat_dirty","1");
-  $("budget").value = S.budget || "";
+  $("budget").value = moneyStr(S.budget);
   render();
   alert("Ma'lumotlar tiklandi.");
   return true;
@@ -973,7 +1031,7 @@ async function driveSync(){
         const merged = mergeData(JSON.parse(JSON.stringify(S)), j.data, dirty);
         Object.keys(S).forEach(k=>delete S[k]); Object.assign(S, {cards:[], exp:[], inc:[], bills:[], paid:{}, goals:[], contrib:[], budget:0, limits:{}}, merged);
         if (!S.cats) S.cats = CATS.filter(c=>c!=="Boshqa").map(name=>({name, kw:KEYWORDS[name]||[]}));
-        $("budget").value = S.budget || "";
+        $("budget").value = moneyStr(S.budget);
         save(true); render();
         if (!dirty){ synced(remote.modifiedTime); return; }
       }
@@ -1203,7 +1261,7 @@ function render(){
   const selCat = $("eCat").value;
   $("eCat").innerHTML = allCats().map(c=>`<option>${esc(c)}</option>`).join("");
   if (allCats().includes(selCat)) $("eCat").value = selCat;
-  const limInput = n => `<input type="number" min="0" step="0.01" inputmode="decimal" placeholder="limit yo'q" style="width:130px;padding:4px 8px" data-cat="${esc(n)}" value="${S.limits[n]||""}" onchange="setLimit(this)">`;
+  const limInput = n => `<input type="text" inputmode="decimal" autocomplete="off" class="money" placeholder="limit yo'q" style="width:130px;padding:4px 8px" data-cat="${esc(n)}" value="${moneyStr(S.limits[n])}" onchange="setLimit(this)">`;
   $("cats").innerHTML = `<tr><th>Kategoriya</th><th class="n">Oylik limit</th><th></th></tr>` +
     S.cats.map((c,i)=>`<tr><td title="${esc(c.kw.join(", "))}">${esc(c.name)}</td><td class="n">${limInput(c.name)}</td><td><button class="x" onclick="delCat(${i})">✕</button></td></tr>`).join("") +
     `<tr><td>Boshqa</td><td class="n">${limInput("Boshqa")}</td><td></td></tr>`;
@@ -1253,6 +1311,7 @@ function render(){
       sorted.map(x=>`<tr><td>${x.date}</td><td>${x.inc?'<span style="color:var(--green)">Daromad</span>':"Xarajat"}</td><td>${esc(x.k)}</td><td>${esc(cardLabel(x.card))}</td><td>${esc(x.note)}</td>
         <td class="n" style="color:${x.inc?"var(--green)":"inherit"}">${x.inc?"+":"−"}${fmt(x.amt)}</td><td class="acts"><button class="ghost" onclick="editRec('${x.inc?"inc":"exp"}','${x.id}')" title="Tahrirlash">✏️</button><button class="x" onclick="askDel('${x.inc?"inc":"exp"}','${x.id}')" title="O'chirish">✕</button></td></tr>`).join("")
     : `<tr><td class="mut">Bu oyda hali yozuv yo'q</td></tr>`;  renderBills(); if (SCHED) renderSched();
+  $("payDot").hidden = $("billWarn").style.display === "none";
   renderGoals();
 }
 render();
