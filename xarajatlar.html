@@ -119,6 +119,20 @@
     #schedTbl td:nth-child(5){grid-row:2;grid-column:3;font-size:13px}
     #schedTbl td:nth-child(5)::before{content:"qoldiq "}
   }
+  /* To'lovlar xulosasi */
+  .bs-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:6px 0 14px}
+  .bs-t{background:#f8f9fb;border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+  .bs-l{font-size:13px;color:var(--mut)}
+  .bs-v{font-size:19px;font-weight:700;margin:2px 0;line-height:1.25;overflow-wrap:anywhere}
+  .bs-s{font-size:12.5px;color:var(--mut)}
+  .bs-h{font-size:13px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.03em;margin:4px 0 8px}
+  .loans{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:10px;margin-bottom:16px}
+  .loan{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+  .loan-h{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
+  .loan-bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+  .loan-bar i{display:block;height:100%;background:var(--green);border-radius:4px}
+  .loan button{align-self:flex-start;padding:4px 10px;font-size:13px}
+  @media(max-width:600px){ .bs-tiles{grid-template-columns:1fr 1fr;gap:8px} .bs-v{font-size:16px} .bs-t{padding:8px 10px} .bs-t:last-child:nth-child(odd){grid-column:1/-1} }
   /* PIN-kod qulfi */
   #lock{position:fixed;inset:0;z-index:200;background:var(--bg);display:none;align-items:center;justify-content:center;padding:20px}
   html.locked #lock,#lock.on{display:flex}
@@ -237,7 +251,7 @@
       <div id="bFineBox"><label for="bFine">Kechikish penyasi, kuniga (ixtiyoriy)</label><input type="text" id="bFine" inputmode="decimal" autocomplete="off" class="money" placeholder="so'm"></div>
       <div><button id="addBill">Qo'shish</button></div>
     </div>
-    <div id="billSum" class="mut" style="margin-bottom:6px"></div>
+    <div id="billSum"></div>
     <table id="bills"></table>
     <div id="schedBox" hidden style="margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:12px">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b id="schedTitle" style="flex:1"></b><button class="ghost" id="schedClose">✕ Yopish</button></div>
@@ -882,6 +896,58 @@ function renderGoals(){
   $("goalSum").innerHTML = `Jami jamg'arilgan: <b>${fmt(totSaved)}</b> / ${fmt(totTarget)} · tanlangan oyda: <b>${monthIn>=0?"+":"−"}${fmt(Math.abs(monthIn))}</b>`;
 }
 
+// ===== To'lovlar xulosasi: shu oy + kreditlar =====
+function loanInfo(b){
+  const months = b.count ? Array.from({length:b.count}, (_,i)=>addMonths(b.from, i)) : [];
+  const unpaid = months.filter(m=>!isPaid(b, m));
+  const total = b.total || months.reduce((s,m)=>s+planAmt(b,m), 0);
+  const left = b.total ? billLeft(b) : unpaid.reduce((s,m)=>s+planAmt(b,m), 0);
+  const cur = today.slice(0,7);
+  const next = b.count ? (unpaid.find(m=>m >= cur) || unpaid[0]) : (b.from > cur ? b.from : cur);
+  return {total, left, paid: Math.max(0, total - left), unpaid: unpaid.length, end: billEnd(b), next};
+}
+function renderBillSum(ym, list){
+  const part = arr => { const done = arr.filter(b=>isPaid(b,ym));
+    return {n:arr.length, tot:arr.reduce((s,b)=>s+planAmt(b,ym),0), dn:done.length, dsum:done.reduce((s,b)=>s+isPaid(b,ym).amt,0), left:arr.filter(b=>!isPaid(b,ym)).reduce((s,b)=>s+planAmt(b,ym),0)}; };
+  const P = part(list.filter(b=>!isInc(b))), I = part(list.filter(isInc));
+  // Kreditlar: muddati yoki umumiy summasi kiritilgan to'lovlar
+  const loans = S.bills.filter(b=>!isInc(b) && (b.total || b.count) && loanInfo(b).left > 0);
+  const cur = today.slice(0,7);
+  const loanMonth = m => loans.filter(b=>billActive(b, m)).reduce((s,b)=>s+planAmt(b, m), 0);
+  let lm = ym;                                                   // tanlangan oyda kredit bo'lmasa — birinchi kreditli oy
+  if (!loanMonth(lm)){ const st = loans.map(b=>b.from).filter(f=>f > ym).sort(); if (st.length) lm = st[0]; }
+  const ends = loans.map(b=>billEnd(b)).filter(Boolean).sort(), lastEnd = ends[ends.length-1];
+  let peak = {m:null, sum:0};
+  if (lastEnd) for (let m = cur; m <= lastEnd; m = addMonths(m, 1)){ const v = loanMonth(m); if (v > peak.sum) peak = {m, sum:v}; }
+  const LI = new Map(loans.map(b=>[b.id, loanInfo(b)]));
+  const totLeft = loans.reduce((s,b)=>s+LI.get(b.id).left, 0), totPaid = loans.reduce((s,b)=>s+LI.get(b.id).paid, 0);
+
+  const tile = (ic, title, val, sub, col="") => `<div class="bs-t"><div class="bs-l">${ic} ${title}</div><div class="bs-v" style="${col ? `color:${col}` : ""}">${val}</div><div class="bs-s">${sub}</div></div>`;
+  const tiles = [
+    I.n ? tile("💰", "Bu oy daromad", fmt(I.dsum), `kutilgan ${fmt(I.tot)}${I.left ? ` · yana ${fmt(I.left)} kutilmoqda` : " · hammasi tushdi ✓"}`, "var(--green)") : "",
+    P.n ? tile("💳", "Bu oy to'lanishi kerak", fmt(P.left), `${P.dn}/${P.n} ta to'landi · jami ${fmt(P.tot)}`, P.left ? "" : "var(--green)") : "",
+    loans.length ? tile("🧾", "Umumiy qarz", fmt(totLeft), `${loans.length} ta kredit · to'langan ${fmt(totPaid)}`, "var(--red)") : "",
+    loans.length ? tile("📅", "Oyiga kredit to'lovi", fmt(loanMonth(lm)), `${lm === ym ? monthName(lm) : monthName(lm) + " dan"}${peak.m && peak.sum > loanMonth(lm) ? ` · eng ko'p: ${monthName(peak.m)} — ${fmt(peak.sum)}` : ""}`) : "",
+    lastEnd ? tile("🏁", "Qarzdan qutulish", monthName(lastEnd), `yana ${monthsDiff(cur, lastEnd) + 1} oy`, "var(--green)") : ""
+  ].filter(Boolean);
+
+  const loanCards = loans.sort((a,b)=>(LI.get(a.id).end||"9").localeCompare(LI.get(b.id).end||"9")).map(b=>{
+    const li = LI.get(b.id), pc = li.total ? Math.min(100, li.paid/li.total*100) : 0;
+    return `<div class="loan">
+      <div class="loan-h"><b>${esc(b.name)}</b><span class="mut">${fmt(planAmt(b, li.next || ym))} / oy</span></div>
+      <div class="loan-bar" role="progressbar" aria-valuenow="${Math.round(pc)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pc.toFixed(1)}%"></i></div>
+      <div class="loan-h"><span>Qoldi <b>${fmt(li.left)}</b></span><span class="mut">${Math.round(pc)}% · ${fmt(li.paid)} / ${fmt(li.total)}</span></div>
+      <div class="mut">${b.count ? `${dmy(dueDate(b, b.from))} – ${dmy(dueDate(b, li.end))} · ${li.unpaid} ta to'lov qoldi` : `har oy ${b.day}-kuni`}${li.next ? ` · keyingisi <b>${dmy(dueDate(b, li.next))}</b>` : ""}${b.fine ? ` · <span style="color:var(--red)">penya ${fmt(b.fine)}/kun</span>` : ""}</div>
+      ${b.count ? `<button class="ghost" onclick="openSched('${b.id}')">📋 To'lov jadvali</button>` : ""}
+    </div>`; }).join("");
+
+  const later = S.bills.filter(b=>b.from && b.from > ym && !loans.includes(b)).sort((a,b)=>a.from.localeCompare(b.from));
+  $("billSum").innerHTML =
+    (tiles.length ? `<div class="bs-tiles">${tiles.join("")}</div>` : "")
+    + (loanCards ? `<div class="bs-h">🧾 Kreditlar va qarzlar</div><div class="loans">${loanCards}</div>` : "")
+    + (later.length ? `<div class="mut" style="margin-bottom:10px">🗓 Keyinroq boshlanadi: ${later.map(b=>`<b>${esc(b.name)}</b> — ${dmy(dueDate(b, b.from))} dan`).join(", ")}</div>` : "")
+    + (list.length && (tiles.length || loanCards) ? `<div class="bs-h">⏰ ${monthName(ym)} — to'lov va tushumlar</div>` : "");
+}
 function renderBills(){
   const ym = $("month").value;
   const opts = (id, html) => { const v = $(id).value; $(id).innerHTML = html; if ([...$(id).options].some(o=>o.value===v)) $(id).value = v; };
@@ -913,18 +979,8 @@ function renderBills(){
           <button class="ghost" onclick="window.open(calLink(S.bills.find(x=>x.id==='${b.id}')),'_blank','noopener')" title="Google Kalendarga eslatma qo'shish">📅</button>
           <button class="x" onclick="delBill('${b.id}')" title="O'chirish">✕</button></td></tr>`;
     }).join("");
-    const part = arr => { const done = arr.filter(b=>isPaid(b,ym));
-      return {n:arr.length, tot:arr.reduce((s,b)=>s+planAmt(b,ym),0), dn:done.length, dsum:done.reduce((s,b)=>s+isPaid(b,ym).amt,0), left:arr.filter(b=>!isPaid(b,ym)).reduce((s,b)=>s+planAmt(b,ym),0)}; };
-    const P = part(list.filter(b=>!isInc(b))), I = part(list.filter(isInc));
-    $("billSum").innerHTML = [
-      I.n ? `💰 Daromad: kutilgan ${fmt(I.tot)} · tushdi <b style="color:var(--green)">${fmt(I.dsum)}</b> · hali kutilmoqda <b>${fmt(I.left)}</b>` : "",
-      P.n ? `💳 To'lovlar: <b>${P.n}</b> ta, jami ${fmt(P.tot)} · to'landi <b style="color:var(--green)">${P.dn}</b> (${fmt(P.dsum)}) · qoldi <b>${P.n-P.dn}</b> (${fmt(P.left)})` : ""
-    ].filter(Boolean).join("<br>");
   }
-  const debts = S.bills.filter(b=>b.total && !isInc(b));
-  if (debts.length) $("billSum").innerHTML += `${$("billSum").innerHTML ? "<br>" : ""}🧾 Qarzlar qoldig'i: <b>${fmt(debts.reduce((s,b)=>s+billLeft(b),0))}</b> · ` + debts.map(b=>`${esc(b.name)} — ${fmt(billLeft(b))}`).join(", ");
-  const later = S.bills.filter(b=>b.from && b.from > ym).sort((a,b)=>a.from.localeCompare(b.from));
-  if (later.length) $("billSum").innerHTML += `${$("billSum").innerHTML ? "<br>" : ""}🗓 Keyinroq boshlanadi: ` + later.map(b=>`<b>${esc(b.name)}</b> — ${dueDate(b,b.from).split("-").reverse().join(".")} dan${b.count ? `, ${b.count} oy <a href="#" onclick="openSched('${b.id}');return false">📋 jadval</a>` : ""}`).join(", ");
+  renderBillSum(ym, list);
   // Yuqoridagi eslatma — joriy oy bo'yicha; penyali to'lovlar uchun o'tgan oylardagi to'lanmaganlari ham
   const cur = today.slice(0,7);
   const st = k => activeIn(cur).filter(b=>billStatus(b,cur).k===k);
