@@ -136,6 +136,14 @@
   .loan-bar i{display:block;height:100%;background:var(--green);border-radius:4px}
   .loan button{align-self:flex-start;padding:4px 10px;font-size:13px}
   @media(max-width:600px){ .bs-tiles{grid-template-columns:1fr 1fr;gap:8px} .bs-v{font-size:16px} .bs-t{padding:8px 10px} .bs-t:last-child:nth-child(odd){grid-column:1/-1} }
+  /* Tezkor shablonlar */
+  .tpls{display:flex;flex-wrap:wrap;gap:8px}
+  .tpls button{background:#fff8e6;border-color:#f1dfa8;color:var(--ink);padding:9px 12px;font-size:14px;max-width:100%;text-align:left;overflow-wrap:anywhere}
+  .tpls button:active{background:#f1dfa8}
+  .tpls b{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .tpl-r{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:6px 0}
+  .tpl-r>span{flex:1;min-width:0;overflow-wrap:anywhere}
+  #tplSec [hidden]{display:none}
   /* Oy oxiri prognozi */
   #fcMsg{border-radius:8px;padding:8px 10px;font-size:14px;margin-bottom:10px;background:#eef7f1;border:1px solid #bfe5cf}
   #fcMsg.bad{background:#fdecea;border-color:#f3c1bc}
@@ -265,6 +273,11 @@
 <div id="debtWarn" class="note" style="display:none;max-width:1060px;margin:16px auto 0;align-items:center;gap:10px"></div>
 
 <main>
+  <section class="wide" id="tplHome" data-tab="home" hidden>
+    <h2>⚡ Tezkor shablonlar</h2>
+    <div id="tplHomeList" class="tpls"></div>
+  </section>
+
   <div class="kpis wide" style="grid-column:1/-1" data-tab="home">
     <div class="kpi"><div class="l">Shu oy daromad</div><div class="v" id="kInc" style="color:var(--green)">0</div></div>
     <div class="kpi"><div class="l">Shu oy jami xarajat</div><div class="v" id="kTotal">0</div></div>
@@ -473,6 +486,20 @@
     <table id="list" class="recs"></table>
   </section>
 
+  <section class="wide" id="tplSec" data-tab="set">
+    <h2>⚡ Tezkor shablonlar</h2>
+    <div class="row debt-form">
+      <div><label for="tpName">Nomi</label><input id="tpName" placeholder="masalan Tushlik"></div>
+      <div><label for="tpAmt">Summa (ixtiyoriy)</label><input type="text" id="tpAmt" inputmode="decimal" autocomplete="off" class="money" placeholder="har safar so'raladi"></div>
+      <div><label for="tpCat">Kategoriya</label><select id="tpCat"></select></div>
+      <div><label for="tpCard">Karta</label><select id="tpCard"></select></div>
+      <div><button id="addTpl">Qo'shish</button><button class="ghost" id="cancelTpl" hidden>Bekor qilish</button></div>
+    </div>
+    <div id="tplList"></div>
+    <div id="tplSug"></div>
+    <div class="mut" style="margin-top:8px">Shablonlar Asosiy sahifaning tepasida va ＋ oynasida chiqadi. Bossangiz, xarajat bugungi sana bilan darhol yoziladi; adashib bossangiz, pastdagi "Bekor"ni bosing.</div>
+  </section>
+
   <section class="wide" id="pinSec" data-tab="set">
     <h2>🔒 Kirish PIN-kodi</h2>
     <div id="pinStatus" style="margin-bottom:10px"></div>
@@ -503,6 +530,7 @@
 <div id="qa" hidden role="dialog" aria-modal="true" aria-labelledby="qaTitle">
   <div class="sheet">
     <div style="display:flex;align-items:center;gap:8px"><b id="qaTitle" style="flex:1;font-size:16px">⚡ Tezkor xarajat</b><button class="ghost" id="qaClose" aria-label="Yopish">✕</button></div>
+    <div id="qaTpls" class="tpls"></div>
     <input type="text" id="qaAmt" class="money" inputmode="decimal" autocomplete="off" placeholder="Summa, so'm" aria-label="Summa">
     <div class="mut">Kategoriyani bosing — xarajat darhol saqlanadi:</div>
     <div id="qaCats"></div>
@@ -671,7 +699,7 @@ window.delCat = i=>{
   const name = S.cats[i].name;
   const used = S.exp.filter(x=>x.cat===name).length;
   if (!confirm(`"${name}" o'chirilsinmi?` + (used?` Undagi ${used} ta xarajat "Boshqa"ga o'tadi.`:""))) return;
-  [...S.exp, ...(S.bills||[]).filter(b=>b.kind!=="inc")].forEach(x=>{ if (x.cat===name) x.cat="Boshqa"; });
+  [...S.exp, ...S.tpls, ...(S.bills||[]).filter(b=>b.kind!=="inc")].forEach(x=>{ if (x.cat===name) x.cat="Boshqa"; });
   delete S.limits[name]; tomb("cat:"+name);
   S.cats.splice(i,1); save(); render();
 };
@@ -691,7 +719,7 @@ $("addCard").onclick = ()=>{
 };
 window.delCard = id=>{
   if (!confirm("Karta o'chirilsinmi? Uning xarajatlari 'Kartasiz' bo'lib qoladi.")) return;
-  S.cards = S.cards.filter(c=>c.id!==id); tomb(id); delete S.bal[id]; [...S.exp, ...S.inc, ...(S.bills||[])].forEach(x=>{if(x.card===id){x.card="";x.nb=1}}); save(); render();
+  S.cards = S.cards.filter(c=>c.id!==id); tomb(id); delete S.bal[id]; [...S.exp, ...S.inc, ...S.tpls, ...(S.bills||[])].forEach(x=>{if(x.card===id){x.card="";x.nb=1}}); save(); render();
 };
 // Limitga yaqinlashish / oshish ogohlantirishi
 function checkLimit(cat, date){
@@ -720,6 +748,7 @@ function openQuick(){
   $("qaCard").innerHTML = $("eCard").innerHTML;
   const lc = localStorage.getItem("xarajat_qcard");
   if (lc !== null && [...$("qaCard").options].some(o=>o.value===lc)) $("qaCard").value = lc;
+  $("qaTpls").innerHTML = tplBtns(); bindTpls($("qaTpls"), ()=>$("qaDate").value);
   $("qaAmt").value = $("qaNote").value = ""; $("qaDate").value = today; $("qaMore").open = false;
   $("qa").classList.remove("shake"); $("qa").hidden = false; $("fab").hidden = true;
   setTimeout(()=>$("qaAmt").focus(), 50);
@@ -734,6 +763,74 @@ function quickSave(cat){
   closeQuick(); save(); render();
   toast(`✓ ${fmt(amt)} · ${esc(cat)}`, ()=>delExp(e.id));
   checkLimit(cat, date);
+}
+// ===== Tezkor shablonlar =====
+// tpls: {id, name, amt (0 — har safar so'raladi), cat, card}
+if (!S.tpls) S.tpls = [];
+let tplEdit = null, tplBusy = 0;
+const tplSorted = () => [...S.tpls].sort((a,b)=>a.id.localeCompare(b.id));      // qo'shilgan tartibda — tugmalar joyi o'zgarmaydi
+async function useTpl(id, date){
+  const t = S.tpls.find(x=>x.id===id);
+  if (!t || Date.now() - tplBusy < 700) return;                                  // tasodifan ikki marta bosish
+  tplBusy = Date.now();
+  if (!$("qa").hidden) closeQuick();
+  let amt = t.amt, card = t.card;
+  if (!amt){
+    const q = await askMoney({title:`⚡ ${t.name}`, hint:t.cat, from:{label:"Karta", value:card}});
+    if (!q) return;
+    amt = q.amt; card = q.from;
+  }
+  const e = {id:uid(), date:date || today, time:nowTime(), amt, cat:t.cat, card, note:t.name};
+  S.exp.push(e); save(); render();
+  toast(`✓ ${esc(t.name)} · ${fmt(amt)}`, ()=>delExp(e.id));
+  checkLimit(e.cat, e.date);
+}
+const tplBtns = ()=>tplSorted().map(t=>`<button data-tpl="${t.id}">${esc(t.name)} <b>${t.amt ? moneyStr(t.amt) : "…"}</b></button>`).join("");
+function bindTpls(box, date){ box.querySelectorAll("[data-tpl]").forEach(b=>b.onclick = ()=>useTpl(b.dataset.tpl, date && date())); }
+function endTplEdit(){
+  tplEdit = null; $("tpName").value = $("tpAmt").value = "";
+  $("addTpl").textContent = "Qo'shish"; $("cancelTpl").hidden = true;
+}
+$("cancelTpl").onclick = endTplEdit;
+$("addTpl").onclick = ()=>{
+  const name = $("tpName").value.trim(), raw = $("tpAmt").value.trim(), amt = raw ? num(raw) : 0;
+  if (!name) return alert("Shablon nomini kiriting.");
+  if (raw && !(amt > 0)) return alert("Summani to'g'ri kiriting yoki bo'sh qoldiring.");
+  const f = {name, amt, cat:$("tpCat").value, card:$("tpCard").value}, old = tplEdit && S.tpls.find(x=>x.id===tplEdit);
+  if (old) Object.assign(old, f, {u:Date.now()}); else S.tpls.push({id:uid(), ...f});
+  endTplEdit(); save(); render();
+};
+window.editTpl = id=>{
+  const t = S.tpls.find(x=>x.id===id); if (!t) return;
+  tplEdit = id; $("tpName").value = t.name; $("tpAmt").value = moneyStr(t.amt); $("tpCat").value = t.cat; $("tpCard").value = t.card;
+  $("addTpl").textContent = "Yangilash"; $("cancelTpl").hidden = false; $("tplSec").scrollIntoView({behavior:"smooth", block:"start"});
+};
+window.delTpl = id=>{
+  const t = S.tpls.find(x=>x.id===id);
+  if (!t || !confirm(`"${t.name}" shabloni o'chirilsinmi? U bilan yozilgan xarajatlar qoladi.`)) return;
+  if (tplEdit === id) endTplEdit();
+  S.tpls = S.tpls.filter(x=>x.id!==id); tomb(id); save(); render();
+};
+// Tavsiya: so'nggi 90 kunda bir xil izoh, summa va karta bilan kamida 3 marta yozilgan xarajatlar
+function tplSuggest(){
+  const m = new Map(), have = new Set(S.tpls.map(t=>t.name.toLowerCase()));
+  S.exp.forEach(x=>{
+    if (!x.note || x.bill || x.date > today || dayDiff(today, x.date) > 90 || have.has(x.note.toLowerCase()) || x.note === "O'tkazma komissiyasi") return;
+    const k = [x.note.toLowerCase(), x.amt, x.cat, x.card||""].join("|"), o = m.get(k) || {name:x.note, amt:x.amt, cat:x.cat, card:x.card||"", n:0};
+    o.n++; m.set(k, o);
+  });
+  return [...m.values()].filter(o=>o.n >= 3).sort((a,b)=>b.n-a.n).slice(0, 5);
+}
+function renderTpls(){
+  const opts = (id, html)=>{ const v = $(id).value; $(id).innerHTML = html; if ([...$(id).options].some(o=>o.value===v)) $(id).value = v; };
+  opts("tpCat", allCats().map(c=>`<option>${esc(c)}</option>`).join(""));
+  opts("tpCard", $("eCard").innerHTML);
+  $("tplHome").hidden = !S.tpls.length;
+  $("tplHomeList").innerHTML = tplBtns(); bindTpls($("tplHomeList"));
+  $("tplList").innerHTML = S.tpls.length ? tplSorted().map(t=>`<div class="tpl-r"><span><b>${esc(t.name)}</b> · ${t.amt ? fmt(t.amt) : "summa so'raladi"}<div class="mut">${esc(t.cat)} · ${esc(recCard(t.card))}</div></span><button class="ghost" onclick="editTpl('${t.id}')" title="Tahrirlash">✏️</button><button class="x" onclick="delTpl('${t.id}')" title="O'chirish">✕</button></div>`).join("") : `<div class="mut">Hali shablon yo'q.</div>`;
+  const sug = tplSuggest();
+  $("tplSug").innerHTML = sug.length ? `<div class="bs-h" style="margin-top:12px">Tez-tez yozayotganlaringiz — bosib shablon qiling</div><div class="tpls">${sug.map((o,i)=>`<button data-sug="${i}">＋ ${esc(o.name)} <b>${moneyStr(o.amt)}</b> <span class="mut">${o.n} marta</span></button>`).join("")}</div>` : "";
+  $("tplSug").querySelectorAll("[data-sug]").forEach(b=>b.onclick = ()=>{ const {n, ...o} = sug[+b.dataset.sug]; S.tpls.push({id:uid(), ...o}); save(); render(); });
 }
 $("fab").onclick = openQuick;
 $("qaClose").onclick = closeQuick;
@@ -1396,7 +1493,7 @@ function applyBackup(j){
   const when = j.created ? new Date(j.created).toLocaleString("ru-RU") : "noma'lum vaqt";
   if (!confirm(`Zaxira nusxa: ${when}\n${d.exp.length} ta xarajat, ${(d.inc||[]).length} ta daromad, ${d.cards.length} ta karta.\n\nHozirgi barcha ma'lumotlar shu nusxa bilan ALMASHTIRILADI. Davom etilsinmi?`)) return;
   Object.keys(S).forEach(k=>delete S[k]);
-  Object.assign(S, {cards:[], exp:[], inc:[], bills:[], paid:{}, goals:[], contrib:[], debts:[], debtPays:[], moves:[], bal:{}, budget:0, limits:{}}, d);
+  Object.assign(S, {cards:[], exp:[], inc:[], bills:[], paid:{}, goals:[], contrib:[], debts:[], debtPays:[], moves:[], bal:{}, tpls:[], budget:0, limits:{}}, d);
   if (!S.cats) S.cats = CATS.filter(c=>c!=="Boshqa").map(name=>({name, kw:KEYWORDS[name]||[]}));
   S.lastBackup = j.created || S.lastBackup;
   save(true); localStorage.setItem("xarajat_dirty","1");
@@ -1507,6 +1604,7 @@ function mergeData(L, R, localWins){
   out.debts = byId(L.debts||[], R.debts||[]);
   const dids = new Set(out.debts.map(d=>d.id));
   out.debtPays = byId(L.debtPays||[], R.debtPays||[]).filter(p=>dids.has(p.debt));
+  out.tpls = byId(L.tpls||[], R.tpls||[]);
   const eids = new Set([...out.exp, ...out.inc].map(x=>x.id)), bids = new Set(out.bills.map(b=>b.id));
   Object.keys(out.paid).forEach(k=>{ if (!eids.has(out.paid[k]) || !bids.has(k.split("|")[0])) delete out.paid[k]; });
   const cm = new Map(); [...(L.cats||[]), ...(R.cats||[])].forEach(c=>cm.set(c.name, c));
@@ -1514,9 +1612,9 @@ function mergeData(L, R, localWins){
   out.limits = localWins ? {...(R.limits||{}), ...(L.limits||{})} : {...(L.limits||{}), ...(R.limits||{})};
   const names = new Set([...out.cats.map(c=>c.name), "Boshqa"]);
   Object.keys(out.limits).forEach(k=>{ if (!names.has(k)) delete out.limits[k]; });
-  [...out.exp, ...out.bills.filter(b=>b.kind!=="inc")].forEach(x=>{ if (!names.has(x.cat)) x.cat = "Boshqa"; });   // daromad turidagilarda cat — manba nomi
+  [...out.exp, ...out.tpls, ...out.bills.filter(b=>b.kind!=="inc")].forEach(x=>{ if (!names.has(x.cat)) x.cat = "Boshqa"; });   // daromad turidagilarda cat — manba nomi
   const cids = new Set(out.cards.map(c=>c.id));
-  [...out.exp, ...out.inc, ...out.bills].forEach(x=>{ if (x.card && !cids.has(x.card)){ x.card = ""; x.nb = 1; } });
+  [...out.exp, ...out.inc, ...out.tpls, ...out.bills].forEach(x=>{ if (x.card && !cids.has(x.card)){ x.card = ""; x.nb = 1; } });
   out.moves = byId(L.moves||[], R.moves||[]);
   out.bal = {...(L.bal||{})};                                 // har bir hisob uchun oxirgi kiritilgan qoldiq ustun
   Object.entries(R.bal||{}).forEach(([k,v])=>{ if (!out.bal[k] || v.u >= out.bal[k].u) out.bal[k] = v; });
@@ -1537,7 +1635,7 @@ async function driveSync(){
       const j = await gfetch(`https://www.googleapis.com/drive/v3/files/${remote.id}?alt=media`).then(r=>r.json());
       if (j && j.app==="xarajatlar" && j.data){
         const merged = mergeData(JSON.parse(JSON.stringify(S)), j.data, dirty);
-        Object.keys(S).forEach(k=>delete S[k]); Object.assign(S, {cards:[], exp:[], inc:[], bills:[], paid:{}, goals:[], contrib:[], debts:[], debtPays:[], moves:[], bal:{}, budget:0, limits:{}}, merged);
+        Object.keys(S).forEach(k=>delete S[k]); Object.assign(S, {cards:[], exp:[], inc:[], bills:[], paid:{}, goals:[], contrib:[], debts:[], debtPays:[], moves:[], bal:{}, tpls:[], budget:0, limits:{}}, merged);
         if (!S.cats) S.cats = CATS.filter(c=>c!=="Boshqa").map(name=>({name, kw:KEYWORDS[name]||[]}));
         $("budget").value = moneyStr(S.budget);
         save(true); render();
@@ -2046,7 +2144,7 @@ function render(){
   $("list").innerHTML = recTable([...cur.map(asExp), ...curInc.map(asInc)].sort(newest), "Bu oyda hali yozuv yo'q");
   renderSearch();
   renderBills(); if (SCHED) renderSched();
-  renderDebts(); renderBal(); renderForecast();
+  renderDebts(); renderBal(); renderForecast(); renderTpls();
   $("payDot").hidden = $("billWarn").style.display === "none" && $("debtWarn").style.display === "none";
   renderGoals();
 }
