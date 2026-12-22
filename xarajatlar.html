@@ -113,7 +113,7 @@
 <header>
   <h1>💳 Oylik daromad va xarajatlar hisobi</h1>
   <div><label for="month">Oy</label><input type="month" id="month"></div>
-  <div><label for="budget">Oylik byudjet (so'm)</label><input type="number" id="budget" min="0" step="1000" placeholder="masalan 5000000"></div>
+  <div><label for="budget">Oylik byudjet (so'm)</label><input type="number" id="budget" min="0" step="0.01" inputmode="decimal" placeholder="masalan 5000000"></div>
   <div style="display:flex;gap:8px;align-self:end">
     <button class="ghost" id="backupBtn" title="Kartalar, kategoriyalar, limitlar, byudjet va barcha xarajatlar">💾 Zaxira nusxa olish</button>
     <button class="ghost" id="restoreBtn">♻️ Tiklash</button>
@@ -139,7 +139,7 @@
     <div class="row">
       <div><label for="bKind">Turi</label><select id="bKind"><option value="">To'lov (xarajat)</option><option value="inc">Daromad (oylik, avans)</option></select></div>
       <div><label for="bName">Nomi</label><input id="bName" placeholder="masalan Kredit, Internet, Ijara"></div>
-      <div><label for="bAmt">Summa (so'm)</label><input type="number" id="bAmt" min="0" step="1000"></div>
+      <div><label for="bAmt">Summa (so'm)</label><input type="number" id="bAmt" min="0" step="0.01" inputmode="decimal"></div>
       <div><label for="bDay">Har oyning nechanchi kuni</label><input type="number" id="bDay" min="1" max="31" placeholder="1–31"></div>
       <div><label for="bCat" id="bCatLbl">Kategoriya</label><select id="bCat"></select></div>
       <div><label for="bCard">Karta</label><select id="bCard"></select></div>
@@ -154,9 +154,9 @@
     <h2>🎯 Jamg'arma maqsadlari</h2>
     <div class="row">
       <div><label for="gName">Maqsad</label><input id="gName" placeholder="masalan Mashina, Ta'til, Zaxira fond"></div>
-      <div><label for="gTarget">Kerakli summa (so'm)</label><input type="number" id="gTarget" min="0" step="100000"></div>
+      <div><label for="gTarget">Kerakli summa (so'm)</label><input type="number" id="gTarget" min="0" step="0.01" inputmode="decimal"></div>
       <div><label for="gDeadline">Muddat (ixtiyoriy)</label><input type="month" id="gDeadline"></div>
-      <div><label for="gStart">Hozir bor summa (ixtiyoriy)</label><input type="number" id="gStart" min="0" step="10000" placeholder="0"></div>
+      <div><label for="gStart">Hozir bor summa (ixtiyoriy)</label><input type="number" id="gStart" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
       <div><button id="addGoal">Qo'shish</button></div>
     </div>
     <div id="goalSum" class="mut" style="margin-bottom:8px"></div>
@@ -203,7 +203,7 @@
     <div class="row">
       <div><label for="catName">Yangi kategoriya</label><input id="catName" placeholder="masalan Bolalar"></div>
       <div><label for="catKw">Kalit so'zlar (ixtiyoriy)</label><input id="catKw" placeholder="masalan bog'cha, o'yinchoq"></div>
-      <div><label for="catLim">Oylik limit (ixtiyoriy)</label><input type="number" id="catLim" min="0" step="10000" placeholder="so'm"></div>
+      <div><label for="catLim">Oylik limit (ixtiyoriy)</label><input type="number" id="catLim" min="0" step="0.01" inputmode="decimal" placeholder="so'm"></div>
       <div><button id="addCat">Qo'shish</button></div>
     </div>
     <div style="max-height:260px;overflow:auto"><table id="cats"></table></div>
@@ -214,7 +214,7 @@
     <h2>Xarajat qo'shish</h2>
     <div class="row">
       <div><label for="eDate">Sana</label><input type="date" id="eDate"></div>
-      <div><label for="eAmt">Summa (so'm)</label><input type="number" id="eAmt" min="0" step="100"></div>
+      <div><label for="eAmt">Summa (so'm)</label><input type="number" id="eAmt" min="0" step="0.01" inputmode="decimal"></div>
     </div>
     <div class="row">
       <div><label for="eCat">Kategoriya</label><select id="eCat"></select></div>
@@ -237,7 +237,7 @@
     <h2>Daromad qo'shish</h2>
     <div class="row">
       <div><label for="iDate">Sana</label><input type="date" id="iDate"></div>
-      <div><label for="iAmt">Summa (so'm)</label><input type="number" id="iAmt" min="0" step="100"></div>
+      <div><label for="iAmt">Summa (so'm)</label><input type="number" id="iAmt" min="0" step="0.01" inputmode="decimal"></div>
     </div>
     <div class="row">
       <div><label for="iSrc">Manba</label><input id="iSrc" list="srcList" placeholder="ro'yxatdan tanlang yoki yozing"><datalist id="srcList"></datalist></div>
@@ -296,7 +296,10 @@ const S = JSON.parse(localStorage.getItem("xarajat_v1")||'{"cards":[],"exp":[],"
 const save = (quiet) => { localStorage.setItem("xarajat_v1", JSON.stringify(S)); if (!quiet){ localStorage.setItem("xarajat_dirty","1"); scheduleAutoSync(); } };
 const tomb = id => { (S.del = S.del || []).push(id); };   // o'chirilganini boshqa qurilmaga ham yetkazish uchun
 const $ = id => document.getElementById(id);
-const fmt = n => Math.round(n).toLocaleString("ru-RU").replace(/,/g," ") + " so'm";
+// Summa: tiyin bo'lsa 2 xona kasr bilan (1 234,50 so'm), butun bo'lsa kasrsiz
+const fmt = n => { const v = Math.round((+n||0)*100)/100; return v.toLocaleString("ru-RU", {minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2}) + " so'm"; };
+// Kiritilgan summani o'qish: bo'sh joy va vergul (1 234,56) ham qabul qilinadi, tiyingacha yaxlitlanadi
+const num = v => { const n = parseFloat(String(v ?? "").replace(/\s/g,"").replace(",",".")); return isNaN(n) ? NaN : Math.round(n*100)/100; };
 const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
@@ -345,7 +348,7 @@ $("cancelExp").onclick = ()=>endEdit("exp");
 $("cancelInc").onclick = ()=>endEdit("inc");
 
 $("addInc").onclick = ()=>{
-  const amt = parseFloat($("iAmt").value);
+  const amt = num($("iAmt").value);
   if (!(amt>0)) return alert("Summani kiriting.");
   const fields = {date:$("iDate").value||today, amt, src:$("iSrc").value.trim()||"Boshqa", card:$("iCard").value, note:$("iNote").value.trim()};
   if (EDIT.inc) updateRec("inc", fields);
@@ -362,7 +365,7 @@ if (!S.cats) S.cats = CATS.filter(c=>c!=="Boshqa").map(name=>({name, kw:KEYWORDS
 if (!S.limits) S.limits = {};
 const allCats = () => [...S.cats.map(c=>c.name), "Boshqa"];
 window.setLimit = el=>{
-  const v = +el.value;
+  const v = num(el.value);
   if (v>0) S.limits[el.dataset.cat] = v; else delete S.limits[el.dataset.cat];
   save(); render();
 };
@@ -377,7 +380,7 @@ $("addCat").onclick = ()=>{
   const kw = $("catKw").value.split(",").map(s=>s.trim().toLowerCase()).filter(Boolean);
   S.cats.push({name, kw});
   if (S.del) S.del = S.del.filter(t=>t!=="cat:"+name);
-  if (+$("catLim").value>0) S.limits[name] = +$("catLim").value;
+  if (num($("catLim").value)>0) S.limits[name] = num($("catLim").value);
   $("catName").value = $("catKw").value = $("catLim").value = "";
   save(); render(); $("eCat").value = name;
 };
@@ -408,7 +411,7 @@ window.delCard = id=>{
   S.cards = S.cards.filter(c=>c.id!==id); tomb(id); [...S.exp, ...S.inc, ...(S.bills||[])].forEach(x=>{if(x.card===id)x.card=""}); save(); render();
 };
 $("addExp").onclick = ()=>{
-  const amt = parseFloat($("eAmt").value);
+  const amt = num($("eAmt").value);
   if (!(amt>0)) return alert("Summani kiriting.");
   const cat = $("eCat").value, date = $("eDate").value||today;
   const fields = {date, amt, cat, card:$("eCard").value, note:$("eNote").value.trim()};
@@ -451,7 +454,7 @@ function billStatus(b, ym){
 }
 $("bKind").onchange = ()=>renderBills();
 $("addBill").onclick = ()=>{
-  const name = $("bName").value.trim(), amt = parseFloat($("bAmt").value), day = parseInt($("bDay").value);
+  const name = $("bName").value.trim(), amt = num($("bAmt").value), day = parseInt($("bDay").value);
   if (!name) return alert("Nomini kiriting.");
   if (!(amt>0)) return alert("Summani kiriting.");
   if (!(day>=1 && day<=31)) return alert("Kunni 1 dan 31 gacha kiriting.");
@@ -472,7 +475,7 @@ window.payBill = id=>{
   }
   const v = prompt(`"${b.name}" — ${ym} uchun ${inc?"tushgan":"to'langan"} summa:`, b.amt);
   if (v === null) return;
-  const amt = parseFloat(String(v).replace(/\s/g,"").replace(",","."));
+  const amt = num(v);
   if (!(amt>0)) return alert("Summa noto'g'ri.");
   const date = ym === today.slice(0,7) ? today : dueDate(b, ym);
   if (inc){
@@ -515,7 +518,7 @@ if (!S.contrib) S.contrib = [];                 // {id, goal, date, amt (yechish
 const goalSaved = id => S.contrib.filter(c=>c.goal===id).reduce((s,c)=>s+c.amt, 0);
 const monthsBetween = (fromYm, toYm) => { const [a,b] = fromYm.split("-").map(Number), [c,d] = toYm.split("-").map(Number); return (c-a)*12 + (d-b); };
 $("addGoal").onclick = ()=>{
-  const name = $("gName").value.trim(), target = parseFloat($("gTarget").value), start = parseFloat($("gStart").value)||0;
+  const name = $("gName").value.trim(), target = num($("gTarget").value), start = num($("gStart").value)||0;
   if (!name) return alert("Maqsad nomini kiriting.");
   if (!(target>0)) return alert("Kerakli summani kiriting.");
   const dl = $("gDeadline").value;
@@ -530,7 +533,7 @@ window.goalMove = (id, sign)=>{
   const g = S.goals.find(x=>x.id===id), saved = goalSaved(id);
   const v = prompt(sign>0 ? `"${g.name}" — qancha qo'yasiz?` : `"${g.name}" dan qancha yechib olasiz? (bor: ${fmt(saved)})`, "");
   if (v === null) return;
-  const amt = parseFloat(String(v).replace(/\s/g,"").replace(",","."));
+  const amt = num(v);
   if (!(amt>0)) return alert("Summa noto'g'ri.");
   if (sign<0 && amt > saved) return alert(`Jamg'armada faqat ${fmt(saved)} bor.`);
   S.contrib.push({id:uid(), goal:id, date:today, amt:sign*amt, note:""});
@@ -634,7 +637,7 @@ function renderBills(){
   el.innerHTML = `<span style="flex:1">${late.length ? `⏰ Muddati o'tgan: ${nm(late)}. ` : ""}${soon.length ? `⏰ Yaqinlashayotgan: ${nm(soon)}. ` : ""}${incDue.length ? `💰 Daromad: ${nm(incDue)} — tushgan bo'lsa, "Tushdi" ni bosing.` : ""}</span><button id="billGo">Ko'rish</button>`;
   $("billGo").onclick = ()=>{ $("month").value = cur; render(); $("billSec").scrollIntoView({behavior:"smooth"}); };
 }
-$("budget").oninput = e=>{ S.budget = +e.target.value||0; save(); render(); };
+$("budget").oninput = e=>{ S.budget = num(e.target.value)||0; save(); render(); };
 $("month").oninput = render;
 
 function guessCat(text){
@@ -655,7 +658,7 @@ $("csv").onchange = async e=>{
   for (const l of lines){
     const cols = l.split(/[;,\t](?=(?:[^"]*"[^"]*")*[^"]*$)/).map(c=>c.replace(/^"|"$/g,"").trim());
     const date = parseDate(cols[0]||""); if (!date) continue;
-    const v = parseFloat((cols[1]||"").replace(/\s/g,"").replace(",","."));
+    const v = num(cols[1]||"");
     if (!v) continue;
     rows.push({date, v, note:cols.slice(2).join(" ")});
   }
@@ -671,7 +674,7 @@ $("csv").onchange = async e=>{
 $("exportCsv").onclick = ()=>{
   const cardName = id => { const c=S.cards.find(c=>c.id===id); return c?`${c.name} *${c.last4}`:""; };
   const all = [...S.exp.map(x=>({...x, t:"Xarajat", k:x.cat, s:-x.amt})), ...S.inc.map(x=>({...x, t:"Daromad", k:x.src, s:x.amt}))].sort((a,b)=>a.date.localeCompare(b.date));
-  const rows = [["Sana","Tur","Summa","Kategoriya / manba","Karta","Izoh"], ...all.map(x=>[x.date,x.t,x.s,x.k,cardName(x.card),x.note])];
+  const rows = [["Sana","Tur","Summa","Kategoriya / manba","Karta","Izoh"], ...all.map(x=>[x.date,x.t,String(x.s).replace(".",","),x.k,cardName(x.card),x.note])];
   const csv = "\uFEFF" + rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(";")).join("\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
@@ -1093,7 +1096,7 @@ function render(){
   const selCat = $("eCat").value;
   $("eCat").innerHTML = allCats().map(c=>`<option>${esc(c)}</option>`).join("");
   if (allCats().includes(selCat)) $("eCat").value = selCat;
-  const limInput = n => `<input type="number" min="0" step="10000" placeholder="limit yo'q" style="width:130px;padding:4px 8px" data-cat="${esc(n)}" value="${S.limits[n]||""}" onchange="setLimit(this)">`;
+  const limInput = n => `<input type="number" min="0" step="0.01" inputmode="decimal" placeholder="limit yo'q" style="width:130px;padding:4px 8px" data-cat="${esc(n)}" value="${S.limits[n]||""}" onchange="setLimit(this)">`;
   $("cats").innerHTML = `<tr><th>Kategoriya</th><th class="n">Oylik limit</th><th></th></tr>` +
     S.cats.map((c,i)=>`<tr><td title="${esc(c.kw.join(", "))}">${esc(c.name)}</td><td class="n">${limInput(c.name)}</td><td><button class="x" onclick="delCat(${i})">✕</button></td></tr>`).join("") +
     `<tr><td>Boshqa</td><td class="n">${limInput("Boshqa")}</td><td></td></tr>`;
