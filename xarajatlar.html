@@ -136,6 +136,13 @@
   .loan-bar i{display:block;height:100%;background:var(--green);border-radius:4px}
   .loan button{align-self:flex-start;padding:4px 10px;font-size:13px}
   @media(max-width:600px){ .bs-tiles{grid-template-columns:1fr 1fr;gap:8px} .bs-v{font-size:16px} .bs-t{padding:8px 10px} .bs-t:last-child:nth-child(odd){grid-column:1/-1} }
+  /* Oy oxiri prognozi */
+  #fcMsg{border-radius:8px;padding:8px 10px;font-size:14px;margin-bottom:10px;background:#eef7f1;border:1px solid #bfe5cf}
+  #fcMsg.bad{background:#fdecea;border-color:#f3c1bc}
+  #fcSec .bs-tiles{margin-bottom:8px}
+  #fcSec summary{cursor:pointer}
+  .fc-r{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .fc-r span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
   /* Qidiruv */
   .srch{display:flex;gap:8px}
   .srch input{flex:1;min-width:0}
@@ -267,6 +274,11 @@
     <div class="kpi go" id="kOutBox" hidden><div class="l">🤝 Menga qaytarishadi</div><div class="v" id="kOut" style="color:var(--green)"></div></div>
     <div class="kpi go" id="kInBox" hidden><div class="l">🤝 Men qaytaraman</div><div class="v" id="kIn" style="color:var(--red)"></div></div>
   </div>
+
+  <section class="wide" id="fcSec" data-tab="home" hidden>
+    <h2 id="fcTitle"></h2>
+    <div id="fcBody"></div>
+  </section>
 
   <section class="wide" id="balSec" data-tab="home">
     <div class="bal-h"><h2>💳 Qoldiqlar</h2><button class="ghost" id="mvBtn">⇄ O'tkazma</button></div>
@@ -1829,6 +1841,70 @@ function printReport(){
 }
 $("pdfBtn").onclick = printReport;
 
+// ===== Oy oxiri prognozi (faqat joriy oy) =====
+function forecast(){
+  const ym = today.slice(0,7), day = +today.slice(8), last = dim(ym), daysLeft = last - day + 1, after = last - day;   // daysLeft — bugun ham kiradi
+  const sum = l => l.reduce((s,x)=>s+x.amt, 0);
+  const spent = sum(S.exp.filter(x=>x.date.startsWith(ym)));
+  // Kundalik sur'at: so'nggi 30 kun, oylik to'lovlarsiz (ular alohida hisoblanadi)
+  const paidIds = new Set(Object.values(S.paid)), first = S.exp.reduce((m,x)=>x.date < m ? x.date : m, today);
+  const win = Math.min(30, dayDiff(today, first) + 1);
+  const daily = S.exp.filter(x=>x.date <= today && dayDiff(today, x.date) < win && !x.bill && !paidIds.has(x.id));
+  // Katta bir martalik xarid (davr xarajatining 30% dan ko'pi) har kuni takrorlanmaydi — sur'atga qo'shilmaydi
+  const lim = sum(daily)*0.3, big = daily.length >= 10 ? daily.filter(x=>x.amt > lim) : [];
+  const rate = win >= 5 && daily.length ? (sum(daily) - sum(big))/win : null;
+  const act = S.bills.filter(b=>billActive(b, ym) && !isPaid(b, ym));
+  const plan = l => l.reduce((s,b)=>s+planAmt(b, ym), 0);
+  const bills = act.filter(b=>!isInc(b)), incs = act.filter(b=>isInc(b) && dueDate(b, ym) >= today);
+  const debts = S.debts.filter(d=>d.dir==="in" && d.due && d.due <= ym+"-31" && debtLeft(d) > 0);
+  const toPay = plan(bills), toGet = plan(incs), toDebt = debts.reduce((s,d)=>s+debtLeft(d), 0);
+  const accs = [...S.cards.map(c=>c.id), ""], known = accs.filter(a=>S.bal[a || "cash"]);
+  const have = known.length ? known.reduce((s,a)=>s+accBal(a), 0) : null;
+  const free = have === null ? null : have + toGet - toPay - toDebt;                  // majburiy to'lovlardan keyin qoladigan pul
+  const budFree = S.budget ? S.budget - spent - toPay : null;
+  const caps = [free, budFree].filter(v=>v !== null), cap = caps.length ? Math.min(...caps) : null;
+  return {ym, daysLeft, after, spent, rate, win, big, bills, incs, debts, toPay, toGet, toDebt, have, unknown:accs.length - known.length, free, budFree,
+    cap, byBudget: cap !== null && cap === budFree, perDay: cap === null ? null : cap/daysLeft,
+    total: rate === null ? null : spent + toPay + rate*after, end: rate === null || free === null ? null : free - rate*after};
+}
+function renderForecast(){
+  const f = forecast(), on = $("month").value === f.ym && (f.cap !== null || f.rate !== null);
+  $("fcSec").hidden = !on; if (!on) return;
+  const mon = OYLAR_TO[+f.ym.slice(5)-1], k = v => fmt(Math.floor(v/1000)*1000), ap = v => "≈ " + fmt(Math.round(v/1000)*1000);
+  $("fcTitle").textContent = `📈 ${mon} oxiri prognozi`;
+  const tile = (l, v, sub, col="") => `<div class="bs-t"><div class="bs-l">${l}</div><div class="bs-v" style="${col ? `color:${col}` : ""}">${v}</div><div class="bs-s">${sub}</div></div>`;
+  const tiles = [], over = f.total !== null && S.budget ? f.total - S.budget : null;
+  if (f.perDay !== null) tiles.push(tile("Kuniga sarflash mumkin", f.perDay > 0 ? k(f.perDay) : fmt(0),
+    `${f.daysLeft === 1 ? "bugun, oyning oxirgi kuni" : `bugundan oy oxirigacha, ${f.daysLeft} kun`} · ${f.byBudget ? "byudjet" : "qoldiq"} bo'yicha`, f.perDay > 0 ? "var(--green)" : "var(--red)"));
+  if (f.rate !== null) tiles.push(tile("Hozir kuniga o'rtacha", ap(f.rate), `so'nggi ${f.win} kun, oylik to'lovlarsiz`, f.perDay !== null && f.rate > f.perDay ? "var(--red)" : ""));
+  if (f.total !== null) tiles.push(tile("Oy bo'yicha jami xarajat", ap(f.total), over === null ? `hozirgacha ${fmt(f.spent)}` : over > 0 ? `byudjetdan ${ap(over)} oshadi` : `byudjetdan ${ap(-over)} ortadi`, over > 0 ? "var(--red)" : ""));
+  if (f.end !== null) tiles.push(tile("Oy oxirida qoladigan pul", ap(f.end), "shu sur'atda sarflasangiz", f.end < 0 ? "var(--red)" : "var(--green)"));
+  let msg = "", bad = false;
+  if (f.free !== null && f.free < 0){ bad = true; msg = `⚠️ Hozirgi pul oy oxirigacha bo'lgan to'lovlarga yetmaydi: <b>${fmt(-f.free)}</b> kam.`; }
+  else if (f.budFree !== null && f.budFree < 0){ bad = true; msg = `⚠️ ${f.spent > S.budget ? "Byudjetdan oshib bo'lgan" : "To'lanmagan to'lovlar bilan byudjetdan oshadi"}: <b>${fmt(-f.budFree)}</b>.`; }
+  else if (f.perDay !== null && f.rate !== null && f.after > 0){
+    if (f.rate > f.perDay){ bad = true; msg = `⚠️ Shu sur'atda ${f.byBudget ? "byudjetdan oshasiz" : "pul oy oxirigacha yetmaydi"}. Kuniga <b>${k(f.perDay)}</b> dan oshirmasangiz, yetadi.`; }
+    else msg = `✅ Shu sur'atda ${f.byBudget ? "byudjetga sig'asiz" : "pul oy oxirigacha yetadi"}.`;
+  }
+  const names = l => l.map(x=>esc(x.name)).join(", "), row = (l, v) => `<div class="fc-r"><span>${l}</span><span>${v}</span></div>`;
+  const rows = [
+    f.have !== null ? row("Hozir bor pul (Qoldiqlar)", fmt(f.have)) : "",
+    f.toGet ? row(`Kutilayotgan daromad: ${names(f.incs)}`, "+" + fmt(f.toGet)) : "",
+    f.toPay ? row(`To'lanmagan oylik to'lovlar: ${names(f.bills)}`, "−" + fmt(f.toPay)) : "",
+    f.toDebt ? row(`Shu oy qaytariladigan qarz: ${names(f.debts)}`, "−" + fmt(f.toDebt)) : "",
+    f.free !== null ? row("<b>Erkin sarflash mumkin (qoldiq bo'yicha)</b>", `<b>${fmt(f.free)}</b>`) : "",
+    f.budFree !== null ? row("<b>Byudjetda qoladi (oylik to'lovlardan keyin)</b>", `<b>${fmt(f.budFree)}</b>`) : ""].join("");
+  const notes = [
+    f.free !== null && f.budFree !== null ? "Kunlik chegara ikkalasidan kichigi bo'yicha olinadi." : "",
+    f.big.length ? `Katta bir martalik xarid sur'atga qo'shilmadi: ${f.big.map(x=>`${esc(x.note || x.cat)} — ${fmt(x.amt)}`).join(", ")}.` : "",
+    f.rate === null ? "Kunlik sur'at uchun kamida 5 kunlik yozuv kerak." : "",
+    f.have === null ? "Qoldiqlar kiritilsa, pul oy oxirigacha yetishi ham hisoblanadi." : f.unknown ? `${f.unknown} ta hisobning qoldig'i kiritilmagan — ular hisobga kirmadi.` : "",
+    "Sizga qaytariladigan qarzlar hisobga olinmaydi."].filter(Boolean).join(" ");
+  const open = $("fcMore") && $("fcMore").open;
+  $("fcBody").innerHTML = (msg ? `<div id="fcMsg" class="${bad ? "bad" : ""}">${msg}</div>` : "") + `<div class="bs-tiles">${tiles.join("")}</div>`
+    + `<details id="fcMore"${open ? " open" : ""}><summary class="mut">Qanday hisoblandi</summary>${rows}<div class="mut" style="margin-top:6px">${notes}</div></details>`;
+}
+
 // ===== Yozuvlar jadvali va qidiruv =====
 const asExp = x => ({...x, inc:false, k:x.cat}), asInc = x => ({...x, inc:true, k:x.src});
 const newest = (a,b) => dtKey(b).localeCompare(dtKey(a));
@@ -1948,7 +2024,7 @@ function render(){
   $("list").innerHTML = recTable([...cur.map(asExp), ...curInc.map(asInc)].sort(newest), "Bu oyda hali yozuv yo'q");
   renderSearch();
   renderBills(); if (SCHED) renderSched();
-  renderDebts(); renderBal();
+  renderDebts(); renderBal(); renderForecast();
   $("payDot").hidden = $("billWarn").style.display === "none" && $("debtWarn").style.display === "none";
   renderGoals();
 }
