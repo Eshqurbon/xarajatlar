@@ -8,6 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Xarajatlar">
 <title>Oylik xarajatlar</title>
+<script>/* PIN o'rnatilgan bo'lsa — sahifa ko'rinishidan oldin yopiladi */ if (localStorage.getItem("xarajat_pin")) document.documentElement.classList.add("locked");</script>
 <style>
   :root{--bg:#f6f7f9;--card:#fff;--ink:#1d2330;--mut:#6b7385;--line:#e3e6ec;--acc:#2f6fed;--red:#d6453d;--green:#1f9d61}
   *{box-sizing:border-box}
@@ -118,6 +119,24 @@
     #schedTbl td:nth-child(5){grid-row:2;grid-column:3;font-size:13px}
     #schedTbl td:nth-child(5)::before{content:"qoldiq "}
   }
+  /* PIN-kod qulfi */
+  #lock{position:fixed;inset:0;z-index:200;background:var(--bg);display:none;align-items:center;justify-content:center;padding:20px}
+  html.locked #lock,#lock.on{display:flex}
+  html.locked body>*:not(#lock){visibility:hidden}
+  #lock .lk{width:min(320px,100%);text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px}
+  #lock .lt{font-size:19px;font-weight:600}
+  #lock .dots{display:flex;gap:18px;margin:10px 0 2px}
+  #lock .dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--acc);transition:background .1s}
+  #lock .dots i.f{background:var(--acc)}
+  #lock .lk.shake .dots{animation:shk .3s}
+  #lock .lerr{color:var(--red);min-height:20px;font-size:14px}
+  #lock .pad{display:grid;grid-template-columns:repeat(3,74px);gap:14px 22px;margin-top:4px}
+  #lock .pad button{width:74px;height:74px;border-radius:50%;font-size:28px;background:#fff;color:var(--ink);border:1px solid var(--line);padding:0}
+  #lock .pad button:active{background:#eef4fd}
+  #lock .pad .nil{visibility:hidden}
+  #lock .lfoot{display:flex;flex-direction:column;gap:2px;margin-top:8px}
+  button.link{background:none;border:none;color:var(--acc);padding:6px;font-size:14px}
+  button.link[hidden]{display:none}
   /* Tezkor xarajat: "＋" tugmasi va pastdan chiqadigan oyna */
   #fab{position:fixed;right:18px;bottom:22px;z-index:60;width:58px;height:58px;border-radius:50%;font-size:30px;line-height:1;padding:0;
     box-shadow:0 4px 14px rgba(47,111,237,.45)}
@@ -163,6 +182,22 @@
 </style>
 </head>
 <body>
+<div id="lock" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
+  <div class="lk">
+    <div style="font-size:40px;line-height:1">🔒</div>
+    <div id="lockTitle" class="lt">PIN-kodni kiriting</div>
+    <div id="lockSub" class="mut"></div>
+    <div id="lockDots" class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div id="lockErr" class="lerr" role="alert"></div>
+    <div class="pad" id="lockPad">
+      <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+      <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+      <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+      <button class="nil" tabindex="-1" aria-hidden="true"></button><button data-k="0">0</button><button data-k="del" aria-label="O'chirish">⌫</button>
+    </div>
+    <div class="lfoot"><button class="link" id="lockForgot">PIN-kodni unutdingizmi?</button><button class="link" id="lockCancel">Bekor qilish</button></div>
+  </div>
+</div>
 <header>
   <h1>💳 Oylik daromad va xarajatlar hisobi</h1>
   <div><label for="month">Oy</label><input type="month" id="month"></div>
@@ -329,6 +364,18 @@
     <table id="list"></table>
   </section>
 
+  <section class="wide" id="pinSec" data-tab="set">
+    <h2>🔒 Kirish PIN-kodi</h2>
+    <div id="pinStatus" style="margin-bottom:10px"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button id="pinSet">PIN-kod o'rnatish</button>
+      <button class="ghost" id="pinChange">O'zgartirish</button>
+      <button class="ghost" id="pinOff">O'chirish</button>
+      <button class="ghost" id="pinLink">🔗 Tiklash uchun Google hisobini bog'lash</button>
+      <button class="ghost" id="pinLockNow">🔒 Hozir qulflash</button>
+    </div>
+    <div class="mut" style="margin-top:8px">PIN-kod shu qurilmaning o'zida saqlanadi — telefon va kompyuterga alohida qo'yiladi. Ilova 1 daqiqadan ko'p yopiq (fonda) tursa, qayta so'raladi. Unutsangiz, qulf ekranidagi "PIN-kodni unutdingizmi?" orqali bog'langan Google hisobi bilan tiklaysiz.</div>
+  </section>
   <section class="wide" id="driveSec" data-tab="set">
     <h2>☁️ Google Drive</h2>
     <div class="row" style="grid-template-columns:2fr auto auto auto">
@@ -1022,7 +1069,7 @@ function loadGis(){
     document.head.appendChild(s);
   });
 }
-async function driveConnect(){
+async function driveConnect(prompt){            // prompt: "select_account" — hisobni tanlatish
   if (location.protocol === "file:") throw new Error("Google faylni to'g'ridan-to'g'ri ochilganda ulanishga ruxsat bermaydi. Kompyuterda ishga-tushirish.cmd orqali (http://localhost:8765), telefonda internetdagi manzil orqali oching.");
   const cid = localStorage.getItem("xarajat_gcid");
   if (!cid) throw new Error("Avval OAuth Client ID ni kiriting.");
@@ -1033,7 +1080,7 @@ async function driveConnect(){
       scope: "https://www.googleapis.com/auth/drive.file",
       callback: r=>{ if (r.error) return rej(new Error("Google: "+r.error)); G.token = r.access_token; G.exp = Date.now() + (r.expires_in-60)*1000; res(); },
       error_callback: e=>rej(new Error(e.type==="popup_closed" ? "Google oynasi yopildi." : "Google oynasi ochilmadi ("+e.type+")."))
-    }).requestAccessToken();
+    }).requestAccessToken(prompt ? {prompt} : undefined);
   });
 }
 async function gfetch(url, opt={}){
@@ -1406,6 +1453,190 @@ function render(){
 }
 render();
 driveIdle();
+
+// ===== PIN-kod: qulf ekrani =====
+// PIN o'zi saqlanmaydi — faqat tuzli PBKDF2 xeshi. Bu ekran qulfi: qurilmadagi ma'lumotlar shifrlanmaydi.
+const PINK = "xarajat_pin";
+const pinData = () => { try { return JSON.parse(localStorage.getItem(PINK)); } catch(_){ return null; } };
+const hex = buf => [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");
+const randSalt = () => hex(crypto.getRandomValues(new Uint8Array(16)));
+async function pinHash(pin, salt){
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveBits"]);
+  return hex(await crypto.subtle.deriveBits({name:"PBKDF2", hash:"SHA-256", salt:new TextEncoder().encode(salt), iterations:100000}, key, 256));
+}
+const sha = async s => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
+async function pinCheck(pin){ const d = pinData(); return !!d && await pinHash(pin, d.salt) === d.hash; }
+
+// Raqamli klaviatura
+const PAD = {buf:"", resolve:null, busy:false, locking:false};
+function padDots(){ $("lockDots").querySelectorAll("i").forEach((d,i)=>d.classList.toggle("f", i < PAD.buf.length)); }
+const padNext = () => new Promise(res=>{ PAD.buf = ""; padDots(); PAD.resolve = res; });
+function padShow({title, sub="", forgot=false, cancel=false}){
+  $("lockTitle").textContent = title; $("lockSub").textContent = sub; $("lockErr").textContent = "";
+  $("lockForgot").hidden = !forgot; $("lockCancel").hidden = !cancel;
+  $("lock").classList.add("on");
+  return padNext();
+}
+function padErr(msg){
+  $("lockErr").textContent = msg;
+  const k = $("lock").querySelector(".lk"); k.classList.remove("shake"); void k.offsetWidth; k.classList.add("shake");
+  if (navigator.vibrate) navigator.vibrate(120);
+}
+function padHide(){ $("lock").classList.remove("on"); document.documentElement.classList.remove("locked"); PAD.resolve = null; }
+function padKey(k){
+  if (!PAD.resolve || PAD.busy) return;
+  if (k === "del") PAD.buf = PAD.buf.slice(0,-1);
+  else if (PAD.buf.length < 4) PAD.buf += k;
+  padDots();
+  if (PAD.buf.length === 4){ const r = PAD.resolve, v = PAD.buf; PAD.resolve = null; setTimeout(()=>r(v), 120); }
+}
+const padAnswer = v => { if (PAD.resolve){ const r = PAD.resolve; PAD.resolve = null; r(v); } };
+$("lockPad").querySelectorAll("button[data-k]").forEach(b=>b.onclick = ()=>padKey(b.dataset.k));
+$("lockCancel").onclick = ()=>padAnswer(null);
+$("lockForgot").onclick = ()=>padAnswer("forgot");
+document.addEventListener("keydown", e=>{
+  if (!$("lock").classList.contains("on")) return;
+  if (/^\d$/.test(e.key)) padKey(e.key);
+  else if (e.key === "Backspace") padKey("del");
+  else if (e.key === "Escape" && !$("lockCancel").hidden) padAnswer(null);
+  else return;
+  e.preventDefault(); e.stopPropagation();
+}, true);
+
+// Ko'p noto'g'ri urinish: har 5 tadan keyin kutish (30 s, 1 daq, 2 daq, ...)
+const failGet = () => { try { return JSON.parse(localStorage.getItem("xarajat_pin_fail")) || {n:0, until:0}; } catch(_){ return {n:0, until:0}; } };
+const waitMsg = f => `Juda ko'p noto'g'ri urinish. ${Math.ceil((f.until-Date.now())/1000)} soniyadan keyin qayta urining.`;
+async function lockApp(){
+  if (!pinData() || PAD.locking) return;
+  PAD.locking = true;
+  document.documentElement.classList.add("locked");
+  const ask = () => padShow({title:"PIN-kodni kiriting", sub:"Oylik daromad va xarajatlar", forgot:true});
+  let p = ask();
+  if (Date.now() < failGet().until) padErr(waitMsg(failGet()));
+  for (;;){
+    const v = await p;
+    if (v === "forgot"){ if (await pinForgot()) break; p = ask(); continue; }
+    const f = failGet();
+    if (Date.now() < f.until){ padErr(waitMsg(f)); p = padNext(); continue; }
+    PAD.busy = true; const ok = await pinCheck(v); PAD.busy = false;
+    if (ok){ localStorage.removeItem("xarajat_pin_fail"); break; }
+    f.n++; if (f.n % 5 === 0) f.until = Date.now() + 30000 * 2**(f.n/5 - 1);
+    localStorage.setItem("xarajat_pin_fail", JSON.stringify(f));
+    padErr(Date.now() < f.until ? waitMsg(f) : `Noto'g'ri PIN-kod. Yana ${5 - f.n % 5} marta urinish mumkin.`);
+    p = padNext();
+  }
+  padHide(); PAD.locking = false;
+}
+// Yangi PIN: ikki marta kiritiladi. true — o'rnatildi
+async function pinSetup(title = "Yangi PIN-kod"){
+  let msg = "";
+  for (;;){
+    const pa = padShow({title, sub:"4 ta raqam o'ylab toping", cancel:true});
+    if (msg) padErr(msg);
+    const a = await pa; if (!a || a === "forgot") return false;
+    const b = await padShow({title:"PIN-kodni takrorlang", sub:"Xuddi shu 4 ta raqam", cancel:true}); if (!b) return false;
+    if (a !== b){ msg = "PIN-kodlar mos kelmadi. Qaytadan kiriting."; continue; }
+    const salt = randSalt(), d = pinData() || {};
+    PAD.busy = true; const hash = await pinHash(a, salt); PAD.busy = false;
+    localStorage.setItem(PINK, JSON.stringify({...d, salt, hash}));     // bog'langan Google hisobi saqlanib qoladi
+    localStorage.removeItem("xarajat_pin_fail");
+    return true;
+  }
+}
+// Hozirgi PINni tasdiqlash (o'zgartirish / o'chirishdan oldin)
+async function pinVerify(title){
+  let p = padShow({title, sub:"Hozirgi PIN-kod", cancel:true});
+  for (let i = 0; i < 5; i++){
+    const v = await p; if (!v) return false;
+    PAD.busy = true; const ok = await pinCheck(v); PAD.busy = false;
+    if (ok) return true;
+    padErr("Noto'g'ri PIN-kod."); p = padNext();
+  }
+  padHide(); alert("Juda ko'p noto'g'ri urinish."); return false;
+}
+
+// Google hisobi: tiklash uchun faqat emailning xeshi saqlanadi
+async function googleEmail(choose){
+  if (choose || !tokenOk()) await driveConnect(choose ? "select_account" : undefined);
+  const j = await gfetch("https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)").then(r=>r.json());
+  driveIdle();
+  return (j.user?.emailAddress || "").trim().toLowerCase();
+}
+const maskMail = m => m.replace(/^(.)(.*)(@.*)$/, (_,a,b,c)=>a + "•".repeat(Math.min(b.length,5)) + c);
+async function pinLinkGoogle(silent){
+  const m = await googleEmail(!silent); if (!m) throw new Error("Google hisobi aniqlanmadi.");
+  const d = pinData(); if (!d) return;
+  d.mail = await sha(m); d.mailMask = maskMail(m);
+  localStorage.setItem(PINK, JSON.stringify(d)); renderPin();
+  if (!silent) alert(`Tiklash uchun ${d.mailMask} bog'landi.`);
+}
+async function pinForgot(){
+  const d = pinData() || {};
+  const canG = d.mail && localStorage.getItem("xarajat_gcid") && location.protocol !== "file:";
+  if (canG){
+    if (confirm(`PIN-kodni Google hisobi orqali tiklaysizmi?\n\nGoogle oynasida ${d.mailMask} hisobini tanlang.`)){
+      try {
+        const m = await googleEmail(true);                   // hisobni qaytadan tanlatish
+        if (await sha(m) === d.mail){
+          localStorage.removeItem("xarajat_pin_fail");
+          if (await pinSetup("Hisob tasdiqlandi. Yangi PIN-kod")) return true;
+          return false;
+        }
+        alert(`Bu boshqa Google hisobi (${maskMail(m)}). PIN-kod ${d.mailMask} hisobiga bog'langan.`);
+      } catch(e){ alert(e.message); }
+      return false;
+    }
+  }
+  // Zaxira yo'l: shu qurilmadagi ma'lumotlarni tozalab, Drive'dan qaytarish
+  const last = S.lastDrive ? new Date(S.lastDrive).toLocaleString("ru-RU") : null;
+  const warn = last
+    ? `Oxirgi Drive sinxronlash: ${last}. Undan keyin kiritilgan, Drive'ga yetib bormagan yozuvlar yo'qoladi.`
+    : `DIQQAT: bu qurilma Drive bilan hech sinxronlanmagan — barcha yozuvlar butunlay o'chadi.`;
+  if (!confirm(`${canG ? "" : "Google hisobi bog'lanmagan. "}PIN-kodni olib tashlashning yagona yo'li — shu qurilmadagi ma'lumotlarni tozalash. Keyin "☁️ Google Drive" da Ulanish va "Drive'dan tiklash" orqali yozuvlaringizni qaytarasiz.\n\n${warn}\n\nTozalansinmi?`)) return false;
+  const keep = ["xarajat_gcid", "xarajat_drive_fid", "xarajat_drive_auto"];
+  Object.keys(localStorage).filter(k=>k.startsWith("xarajat_") && !keep.includes(k)).forEach(k=>localStorage.removeItem(k));
+  location.reload();
+  return false;
+}
+
+// Sozlamalardagi bo'lim
+function renderPin(){
+  const d = pinData();
+  $("pinStatus").innerHTML = d
+    ? `✅ PIN-kod o'rnatilgan. ${d.mail ? `Tiklash: Google hisobi <b>${esc(d.mailMask)}</b>.` : `<span style="color:var(--red)">Tiklash uchun Google hisobi bog'lanmagan</span> — pastdagi tugma bilan bog'lang, aks holda PIN unutilsa, faqat ma'lumotlarni tozalab Drive'dan qaytarish mumkin.`}`
+    : `<span class="mut">PIN-kod o'rnatilmagan — ilova parolsiz ochiladi.</span>`;
+  $("pinSet").hidden = !!d;
+  $("pinChange").hidden = $("pinOff").hidden = $("pinLockNow").hidden = !d;
+  $("pinLink").hidden = !d;
+  $("pinLink").textContent = d && d.mail ? "🔗 Boshqa Google hisobini bog'lash" : "🔗 Tiklash uchun Google hisobini bog'lash";
+}
+$("pinSet").onclick = async ()=>{
+  const ok = await pinSetup(); padHide();
+  if (!ok) return;
+  renderPin();
+  if (tokenOk()) { try { await pinLinkGoogle(true); } catch(_){} }
+  alert("PIN-kod o'rnatildi." + (pinData().mail ? ` Unutsangiz, ${pinData().mailMask} hisobi orqali tiklaysiz.` : ` Endi "Tiklash uchun Google hisobini bog'lash" tugmasini bosing — unutib qo'ysangiz kerak bo'ladi.`));
+};
+$("pinChange").onclick = async ()=>{
+  if (!await pinVerify("PIN-kodni o'zgartirish")){ padHide(); return; }
+  const ok = await pinSetup(); padHide(); renderPin();
+  if (ok) alert("PIN-kod o'zgartirildi.");
+};
+$("pinOff").onclick = async ()=>{
+  if (!await pinVerify("PIN-kodni o'chirish")){ padHide(); return; }
+  padHide(); localStorage.removeItem(PINK); localStorage.removeItem("xarajat_pin_fail"); renderPin();
+  alert("PIN-kod o'chirildi — ilova endi parolsiz ochiladi.");
+};
+$("pinLink").onclick = async ()=>{ try { await pinLinkGoogle(false); } catch(e){ alert(e.message); } };
+$("pinLockNow").onclick = ()=>lockApp();
+renderPin();
+// Fonga o'tib, 1 daqiqadan ko'p turgan bo'lsa — qayta qulflash
+let hiddenAt = 0;
+document.addEventListener("visibilitychange", ()=>{
+  if (document.hidden) hiddenAt = Date.now();
+  else if (pinData() && hiddenAt && Date.now() - hiddenAt > 60000) lockApp();
+});
+if (pinData()) lockApp();
 </script>
 </body>
 </html>
