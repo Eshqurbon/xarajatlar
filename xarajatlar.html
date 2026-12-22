@@ -349,6 +349,15 @@
     <table id="bySrc"></table>
   </section>
 
+  <section class="wide" data-tab="rec" id="repSec">
+    <h2>📄 Oylik hisobot</h2>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <button id="pdfBtn">📄 PDF hisobot — <span id="pdfMonth"></span></button>
+      <span class="mut">Tepada tanlangan oy bo'yicha: ko'rsatkichlar, kategoriyalar, to'lovlar, qarzlar, maqsadlar va barcha yozuvlar.</span>
+    </div>
+    <div class="mut" style="margin-top:6px">Chop etish oynasi ochiladi — printer o'rniga <b>"PDF sifatida saqlash"</b> (Save as PDF) ni tanlang.</div>
+  </section>
+
   <section data-tab="rec">
     <h2>Kategoriyalar bo'yicha</h2>
     <table id="byCat"></table>
@@ -1388,6 +1397,85 @@ $("chN").onchange = renderChart;
 $("chView").onclick = ()=>{ chartTable = !chartTable; renderChart(); };
 let rsz; window.addEventListener("resize", ()=>{ clearTimeout(rsz); rsz = setTimeout(renderChart, 150); });
 
+// ===== Oylik hisobot (PDF) =====
+const monthName = ym => `${OYLAR_TO[+ym.slice(5,7)-1]} ${ym.slice(0,4)}`;
+function reportHtml(ym){
+  const cardName = id => { const c = S.cards.find(c=>c.id===id); return c ? `${c.name} •••• ${c.last4}` : "Kartasiz / naqd"; };
+  const exp = S.exp.filter(x=>x.date.startsWith(ym)), inc = S.inc.filter(x=>x.date.startsWith(ym));
+  const tE = exp.reduce((s,x)=>s+x.amt,0), tI = inc.reduce((s,x)=>s+x.amt,0), bal = tI - tE;
+  const pk = addMonths(ym, -1), prevE = S.exp.filter(x=>x.date.startsWith(pk)).reduce((s,x)=>s+x.amt,0);
+  const days = ym === today.slice(0,7) ? +today.slice(8) : dim(ym);
+  const toGoals = S.contrib.filter(c=>!c.init && c.date.startsWith(ym)).reduce((s,c)=>s+c.amt,0);
+  const pct = (v,t) => t ? Math.round(v/t*100) + "%" : "—";
+  const kpi = (l,v,c="") => `<div class="k"><div class="l">${l}</div><div class="v" style="color:${c}">${v}</div></div>`;
+  const tbl = (head, rows, empty) => rows.length ? `<table><tr>${head.map(h=>`<th${h[1]?' class="n"':""}>${h[0]}</th>`).join("")}</tr>${rows.join("")}</table>` : `<p class="m">${empty}</p>`;
+  const bar = (v,t,c) => `<div class="bar"><i style="width:${t ? Math.min(100, v/t*100).toFixed(1) : 0}%;background:${c}"></i></div>`;
+  // Kategoriyalar (limit bilan)
+  const cats = sumBy(exp,"cat");
+  Object.keys(S.limits).forEach(k=>{ if (!cats.some(r=>r[0]===k) && allCats().includes(k)) cats.push([k,0]); });
+  const catRows = cats.map(([k,v])=>{ const lim = S.limits[k];
+    return `<tr><td>${esc(k)}${bar(v,tE,"#f47230")}</td><td class="n">${fmt(v)}</td><td class="n">${pct(v,tE)}</td><td class="n">${lim ? `${fmt(lim)}<div class="${v>lim?"r":"m"}">${v>lim ? `+${fmt(v-lim)} oshdi` : `qoldi ${fmt(lim-v)}`}</div>` : "—"}</td></tr>`; });
+  const srcRows = sumBy(inc,"src").map(([k,v])=>`<tr><td>${esc(k)}${bar(v,tI,"#1f9d61")}</td><td class="n">${fmt(v)}</td><td class="n">${pct(v,tI)}</td></tr>`);
+  const cardRows = sumBy(exp,"card").map(([k,v])=>`<tr><td>${esc(cardName(k))}</td><td class="n">${fmt(v)}</td><td class="n">${pct(v,tE)}</td></tr>`);
+  // Oylik to'lovlar va daromadlar
+  const bills = S.bills.filter(b=>billActive(b, ym)).sort((a,b)=>isInc(b)-isInc(a) || a.day-b.day);
+  const billRows = bills.map(b=>{ const st = billStatus(b, ym), p = isPaid(b, ym);
+    return `<tr><td>${isInc(b)?"💰 ":""}${esc(b.name)}<div class="m">har oy ${b.day}-kuni${b.count ? ` · ${payNo(b,ym)}-to'lov` : ""}</div></td><td class="n">${fmt(p ? p.amt : planAmt(b,ym))}</td><td class="${st.k==="late" && !isInc(b) ? "r" : st.k==="paid" ? "g" : ""}">${esc(st.t)}</td></tr>`; });
+  const debts = S.bills.filter(b=>b.total && !isInc(b));
+  const debtRows = debts.map(b=>`<tr><td>${esc(b.name)}</td><td class="n">${fmt(b.total)}</td><td class="n">${fmt(billPaidSum(b))}</td><td class="n"><b>${fmt(billLeft(b))}</b></td></tr>`);
+  const goalRows = S.goals.map(g=>{ const sv = goalSaved(g.id);
+    return `<tr><td>${esc(g.name)}${bar(sv,g.target,"#2f6fed")}</td><td class="n">${fmt(sv)}</td><td class="n">${fmt(g.target)}</td><td class="n">${pct(sv,g.target)}</td></tr>`; });
+  // Barcha yozuvlar
+  const recs = [...exp.map(x=>({...x, inc:false, k:x.cat})), ...inc.map(x=>({...x, inc:true, k:x.src}))].sort((a,b)=>dtKey(a).localeCompare(dtKey(b)));
+  const recRows = recs.map(x=>`<tr><td style="white-space:nowrap">${dfmt(x)}</td><td>${x.inc ? "Daromad" : "Xarajat"}</td><td>${esc(x.k)}</td><td>${esc(cardName(x.card))}</td><td>${esc(x.note||"")}</td><td class="n ${x.inc?"g":""}" style="white-space:nowrap">${x.inc?"+":"−"}${fmt(x.amt)}</td></tr>`);
+  const now = new Date(Date.now() - new Date().getTimezoneOffset()*6e4).toISOString();
+  return `<!DOCTYPE html><html lang="uz"><head><meta charset="UTF-8"><title>Hisobot-${ym}</title><style>
+    @page{size:A4;margin:14mm 12mm}
+    *{box-sizing:border-box} body{font:11.5px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#1d2330;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    h1{font-size:20px;margin:0} h2{font-size:13px;margin:18px 0 6px;text-transform:uppercase;letter-spacing:.03em;color:#4a5263;border-bottom:2px solid #e3e6ec;padding-bottom:4px}
+    .top{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #2f6fed;padding-bottom:8px}
+    .kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+    .k{border:1px solid #e3e6ec;border-radius:8px;padding:8px 10px;break-inside:avoid} .k .l{color:#6b7385;font-size:10.5px} .k .v{font-size:15px;font-weight:700;margin-top:2px}
+    table{width:100%;border-collapse:collapse} th,td{padding:5px 6px;border-bottom:1px solid #e3e6ec;text-align:left;vertical-align:top}
+    th{font-size:10.5px;color:#6b7385;font-weight:600;background:#f6f7f9} tr{break-inside:avoid} .n{text-align:right;white-space:nowrap}
+    .m{color:#6b7385;font-size:10.5px} .r{color:#d6453d} .g{color:#1f9d61} p.m{margin:4px 0}
+    .bar{height:5px;background:#eef0f4;border-radius:3px;margin-top:3px;max-width:260px} .bar i{display:block;height:5px;border-radius:3px}
+    .two{display:grid;grid-template-columns:1fr 1fr;gap:16px} .foot{margin-top:18px;color:#6b7385;font-size:10px;border-top:1px solid #e3e6ec;padding-top:6px}
+  </style></head><body>
+  <div class="top"><div><div class="m">Oylik daromad va xarajatlar hisoboti</div><h1>${monthName(ym)}</h1></div><div class="m">Tuzilgan: ${dmy(now.slice(0,10))} ${now.slice(11,19)}</div></div>
+  <div class="kp">
+    ${kpi("Daromad", fmt(tI), "#1f9d61")}${kpi("Xarajat", fmt(tE))}${kpi("Balans", (bal>0?"+":"") + fmt(bal), bal<0 ? "#d6453d" : "#1f9d61")}
+    ${kpi("Tejaldi", tI ? (bal>=0 ? Math.round(bal/tI*100) + "%" : "—") : "—")}${kpi("Kunlik o'rtacha xarajat", fmt(tE/days))}
+    ${S.budget ? kpi("Byudjet qoldig'i", fmt(S.budget - tE), S.budget - tE < 0 ? "#d6453d" : "#1f9d61") : kpi("O'tgan oyga nisbatan", prevE ? ((tE-prevE)/prevE*100 > 0 ? "+" : "") + ((tE-prevE)/prevE*100).toFixed(0) + "%" : "—")}
+  </div>
+  ${S.budget || toGoals ? `<p class="m">${S.budget ? `Oylik byudjet: ${fmt(S.budget)}. ` : ""}${prevE && S.budget ? `O'tgan oyga nisbatan xarajat: ${((tE-prevE)/prevE*100 > 0 ? "+" : "") + ((tE-prevE)/prevE*100).toFixed(0)}%. ` : ""}${toGoals > 0 ? `Jamg'armaga o'tkazildi: ${fmt(toGoals)}.` : toGoals < 0 ? `Jamg'armadan yechildi: ${fmt(-toGoals)}.` : ""}</p>` : ""}
+  <h2>Xarajatlar — kategoriyalar bo'yicha</h2>
+  ${tbl([["Kategoriya"],["Summa",1],["Ulush",1],["Limit",1]], catRows, "Bu oyda xarajat yo'q.")}
+  <div class="two">
+    <div><h2>Daromad manbalari</h2>${tbl([["Manba"],["Summa",1],["Ulush",1]], srcRows, "Bu oyda daromad yo'q.")}</div>
+    <div><h2>Kartalar bo'yicha xarajat</h2>${tbl([["Karta"],["Summa",1],["Ulush",1]], cardRows, "—")}</div>
+  </div>
+  ${billRows.length ? `<h2>Oylik to'lovlar va daromadlar</h2>${tbl([["Nomi"],["Summa",1],["Holat"]], billRows, "")}` : ""}
+  ${debtRows.length ? `<h2>Qarzlar qoldig'i</h2>${tbl([["Nomi"],["Umumiy",1],["To'landi",1],["Qoldi",1]], debtRows, "")}` : ""}
+  ${goalRows.length ? `<h2>Jamg'arma maqsadlari</h2>${tbl([["Maqsad"],["Yig'ildi",1],["Kerak",1],["%",1]], goalRows, "")}` : ""}
+  <h2>Barcha yozuvlar (${recs.length})</h2>
+  ${tbl([["Sana va vaqt"],["Tur"],["Kategoriya / manba"],["Karta"],["Izoh"],["Summa",1]], recRows, "Bu oyda yozuv yo'q.")}
+  <div class="foot">Xarajatlar vositasi · ${monthName(ym)} · jami ${recs.length} ta yozuv</div>
+  </body></html>`;
+}
+function printReport(){
+  const ym = $("month").value;
+  document.getElementById("repFrame")?.remove();
+  const f = document.createElement("iframe");
+  f.id = "repFrame"; f.setAttribute("aria-hidden", "true");
+  f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
+  document.body.appendChild(f);
+  const d = f.contentDocument; d.open(); d.write(reportHtml(ym)); d.close();
+  const old = document.title; document.title = `Hisobot-${ym}`;      // PDF fayl nomi shu bo'ladi
+  setTimeout(()=>{ try { f.contentWindow.focus(); f.contentWindow.print(); } catch(_){ alert("Chop etish oynasi ochilmadi. Brauzer menyusidan Chop etish / Share → Print ni tanlang."); } setTimeout(()=>document.title = old, 1000); }, 300);
+}
+$("pdfBtn").onclick = printReport;
+
 function render(){
   renderBackupWarn();
   renderChart();
@@ -1407,6 +1495,7 @@ function render(){
   const srcs = [...new Set([...INC_SRC, ...S.inc.map(x=>x.src)])];
   $("srcList").innerHTML = srcs.map(s=>`<option value="${esc(s)}">`).join("");
 
+  $("pdfMonth").textContent = monthName(ym);
   const curInc = S.inc.filter(x=>x.date.startsWith(ym));
   const incTotal = curInc.reduce((s,x)=>s+x.amt,0);
   $("bySrc").innerHTML = barTable(sumBy(curInc,"src"), incTotal, k=>k, "var(--green)");
