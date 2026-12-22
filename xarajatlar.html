@@ -57,7 +57,7 @@
   .goal.done{border-color:#bfe5cf;background:#f3fbf6}
   .goal.done .fill{background:var(--green)}
   @media(max-width:600px){
-    #billWarn,#debtWarn{margin:10px 10px 0!important;flex-wrap:wrap}
+    #billWarn,#debtWarn,#netWarn{margin:10px 10px 0!important;flex-wrap:wrap}
     /* Telefonda har bir to'lov — karta: nomi va summa yonma-yon, tugmalar pastda */
     #bills tbody{display:block}
     #bills tr{display:grid;grid-template-columns:minmax(0,1fr) auto;border-bottom:1px solid var(--line);padding:8px 0}
@@ -259,6 +259,7 @@
   </div>
 </header>
 
+<div id="netWarn" class="note" role="status" style="display:none;max-width:1060px;margin:16px auto 0;align-items:center;gap:10px;background:#eef4fd;border-color:#d6e3fb"></div>
 <div id="backupWarn" class="note" style="display:none;max-width:1060px;margin:16px auto 0;display:none;align-items:center;gap:10px"></div>
 <div id="billWarn" class="note" style="display:none;max-width:1060px;margin:16px auto 0;align-items:center;gap:10px;background:#fdecea;border-color:#f3c1bc"></div>
 <div id="debtWarn" class="note" style="display:none;max-width:1060px;margin:16px auto 0;align-items:center;gap:10px"></div>
@@ -550,7 +551,7 @@ const KEYWORDS = {
 };
 const S = JSON.parse(localStorage.getItem("xarajat_v1")||'{"cards":[],"exp":[],"budget":0}');
 // quiet=false — foydalanuvchi o'zgarishi: "sinxronlanmagan" deb belgilanadi va Drive'ga yuboriladi
-const save = (quiet) => { localStorage.setItem("xarajat_v1", JSON.stringify(S)); if (!quiet){ localStorage.setItem("xarajat_dirty","1"); scheduleAutoSync(); } };
+const save = (quiet) => { localStorage.setItem("xarajat_v1", JSON.stringify(S)); if (!quiet){ localStorage.setItem("xarajat_dirty","1"); if (!navigator.onLine) localStorage.setItem("xarajat_off","1"); scheduleAutoSync(); } };
 const tomb = id => { (S.del = S.del || []).push(id); };   // o'chirilganini boshqa qurilmaga ham yetkazish uchun
 const $ = id => document.getElementById(id);
 // Summa: tiyin bo'lsa 2 xona kasr bilan (1 234,50 so'm), butun bo'lsa kasrsiz
@@ -1469,7 +1470,7 @@ async function findFile(){
   return f;
 }
 const REV = "xarajat_drive_rev", DIRTY = "xarajat_dirty";
-const synced = t => { localStorage.setItem(REV, t); localStorage.removeItem(DIRTY); };
+const synced = t => { localStorage.setItem(REV, t); localStorage.removeItem(DIRTY); localStorage.removeItem("xarajat_off"); renderNet(); };
 async function driveUpload(){
   dStatus("⏳ Drive'ga saqlanmoqda…");
   S.lastBackup = S.lastDrive = new Date().toISOString();
@@ -1550,7 +1551,7 @@ async function driveSync(){
 async function connectAndSync(){
   try { if (!tokenOk()) await driveConnect(); await driveSync(); } catch(e){ driveErr(e); }
 }
-const driveErr = e => { driveIdle(); dStatus("❌ " + e.message, true); };
+const driveErr = e => { driveIdle(); navigator.onLine ? dStatus("❌ " + e.message, true) : dStatus(OFF_MSG); };
 $("dConnect").onclick = connectAndSync;
 $("dUpload").onclick = connectAndSync;
 $("dDownload").onclick = async ()=>{
@@ -1564,8 +1565,29 @@ $("dDownload").onclick = async ()=>{
     driveIdle();
   } catch(e){ driveErr(e); }
 };
+// ===== Internetsiz ishlash =====
+const OFF_MSG = "📴 Internet yo'q. Yozuvlar shu qurilmada saqlanadi, Drive'ga internet qaytganda yuboriladi.";
+function renderNet(){
+  const el = $("netWarn"), off = !navigator.onLine;
+  const wait = !off && localStorage.getItem("xarajat_off") === "1" && localStorage.getItem("xarajat_gcid") && location.protocol !== "file:";
+  el.style.display = off || wait ? "flex" : "none";
+  if (off) el.innerHTML = `<span style="flex:1">📴 Internet yo'q. Yozuvlar shu qurilmada saqlanadi, bemalol yozavering.</span>`;
+  else if (wait){
+    el.innerHTML = `<span style="flex:1">🔄 Internetsiz kiritilgan yozuvlar hali Drive'ga yuborilmagan.</span><button id="netSync">Sinxronlash</button>`;
+    $("netSync").onclick = connectAndSync;
+  }
+}
+window.addEventListener("offline", renderNet);
+window.addEventListener("online", ()=>{
+  renderNet();
+  if (tokenOk() && localStorage.getItem("xarajat_drive_auto") === "1") driveSync().catch(driveErr);   // sessiya tirik bo'lsa — o'zi yuboradi
+});
+renderNet();
+// Sahifa nusxasini saqlaydigan fayl; u bo'lmasa (masalan kompyuterdagi localhost) ilova odatdagidek ishlaydi
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(()=>{});
 function scheduleAutoSync(){
   if (localStorage.getItem("xarajat_drive_auto") !== "1") return;
+  if (!navigator.onLine){ dStatus(OFF_MSG); return; }
   if (!tokenOk()){ dStatus("⚠️ Avto-saqlash to'xtab turibdi — \"Ulanish\"ni bosing (Google sessiyasi har 1 soatda tugaydi).", true); return; }
   clearTimeout(G.timer);
   dStatus("⏳ O'zgarishlar Drive'ga saqlanadi…");
