@@ -108,6 +108,16 @@
   #ccLegend{flex-wrap:wrap;gap:6px 14px;margin-bottom:8px}
   #chTip,#ccTip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.08);padding:8px 10px;font-size:13px;display:none;min-width:190px;z-index:2}
   #chTip .r,#ccTip .r{display:flex;justify-content:space-between;gap:14px;font-variant-numeric:tabular-nums}
+  @media (max-width:600px){
+    /* To'lov jadvali telefonda: 1-qator № · sana · summa, 2-qator holat · qoldiq */
+    #schedTbl tbody{display:block}
+    #schedTbl tr{display:grid;grid-template-columns:22px minmax(0,1fr) auto;column-gap:6px;padding:6px 0;border-bottom:1px solid var(--line)}
+    #schedTbl tr:first-child{display:none}
+    #schedTbl td{border:none;padding:1px 2px}
+    #schedTbl td:nth-child(4){grid-row:2;grid-column:2;white-space:normal!important;font-size:13px}
+    #schedTbl td:nth-child(5){grid-row:2;grid-column:3;font-size:13px}
+    #schedTbl td:nth-child(5)::before{content:"qoldiq "}
+  }
 </style>
 </head>
 <body>
@@ -152,6 +162,12 @@
     </div>
     <div id="billSum" class="mut" style="margin-bottom:6px"></div>
     <table id="bills"></table>
+    <div id="schedBox" hidden style="margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:12px">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b id="schedTitle" style="flex:1"></b><button class="ghost" id="schedClose">✕ Yopish</button></div>
+      <div id="schedSum" class="mut" style="margin-bottom:8px"></div>
+      <div style="overflow-x:auto"><table id="schedTbl"></table></div>
+      <div class="mut" style="margin-top:6px">Bank jadvalida biror oyning summasi boshqacha bo'lsa, o'sha qatordagi ✏️ ni bosib o'zgartiring.</div>
+    </div>
     <div class="mut" style="margin-top:8px">"To'landi" — to'lov xarajatlarga, "Tushdi" — pul daromadlarga yoziladi (summani o'zgartirish mumkin). Oylik ikki qismda tushsa, ikkita daromad qo'shing: masalan "Avans" 20-kuni va "Oylik qolgani" 7-kuni. Eslatma vosita ochilganda ko'rinadi; vosita yopiq bo'lganda ham telefoningiz eslatishi uchun 📅 tugmasi bilan Google Kalendarga qo'shing.</div>
   </section>
 
@@ -457,6 +473,51 @@ window.setBillTotal = id=>{
   if (t > 0) b.total = t; else delete b.total;
   b.u = Date.now(); save(); render();
 };
+// Oyning rejadagi summasi: bank jadvali bo'yicha alohida kiritilgan bo'lsa — o'sha, aks holda oylik summa
+const planAmt = (b, ym) => (b.plan && b.plan[ym] != null) ? b.plan[ym] : b.amt;
+let SCHED = null;                                   // ochiq turgan to'lov jadvali (bill id)
+window.openSched = id=>{ SCHED = id; renderSched(); $("schedBox").scrollIntoView({behavior:"smooth", block:"start"}); };
+window.editPlan = (id, ym)=>{
+  const b = S.bills.find(x=>x.id===id); if (!b) return;
+  const v = prompt(`${ym.slice(5)}.${ym.slice(0,4)} — rejadagi to'lov summasi (bo'sh qoldirsangiz, oylik summa ${fmt(b.amt)} olinadi):`, planAmt(b, ym));
+  if (v === null) return;
+  const a = num(v);
+  if (String(v).trim() && !(a >= 0)) return alert("Summa noto'g'ri.");
+  b.plan = b.plan || {};
+  if (String(v).trim() && a !== b.amt) b.plan[ym] = a; else delete b.plan[ym];
+  b.u = Date.now(); save(); render();
+};
+function renderSched(){
+  const b = S.bills.find(x=>x.id===SCHED);
+  if (!b || !b.count){ $("schedBox").hidden = true; SCHED = null; return; }
+  $("schedBox").hidden = false;
+  $("schedTitle").textContent = `📋 ${b.name} — to'lov jadvali (${b.count} oy)`;
+  const months = Array.from({length:b.count}, (_,i)=>addMonths(b.from, i));
+  const planned = months.reduce((s,m)=>s+planAmt(b,m), 0);
+  const total = b.total || planned;
+  let left = total, paidSum = 0, paidN = 0, fineSum = 0;
+  const rows = months.map((m,i)=>{
+    const p = isPaid(b, m), st = billStatus(b, m), plan = planAmt(b, m), due = dueDate(b, m);
+    const amt = p ? p.amt : plan;
+    left = Math.max(0, Math.round((left - amt)*100)/100);
+    if (p){ paidSum += p.amt; paidN++; }
+    const lateDays = !p && due < today ? -dayDiff(due, today) : 0;
+    if (lateDays && b.fine) fineSum += b.fine*lateDays;
+    const status = p ? `<span style="color:var(--green)">✅ ${p.date.split("-").reverse().join(".")}</span>`
+      : lateDays ? `<span style="color:var(--red)">🔴 ${lateDays} kun kechikdi${b.fine ? ` · penya ≈ ${fmt(b.fine*lateDays)}` : ""}</span>`
+      : st.k==="soon" ? `<span style="color:#b46b00">${st.t}</span>` : `<span class="mut">Kutilmoqda</span>`;
+    const cur = m === today.slice(0,7);
+    return `<tr${cur ? ' style="background:#eef4fd"' : ""}><td class="mut">${i+1}</td><td style="white-space:nowrap">${due.split("-").reverse().join(".")}</td>
+      <td class="n" style="white-space:nowrap">${fmt(amt)}${!p ? ` <button class="ghost" style="padding:0 4px" onclick="editPlan('${b.id}','${m}')" title="Rejadagi summani o'zgartirish">✏️</button>` : ""}${b.plan && b.plan[m] != null && !p ? '<div class="mut" style="font-size:12px">bank jadvali</div>' : ""}</td>
+      <td style="white-space:nowrap">${status}</td><td class="n mut" style="white-space:nowrap">${fmt(left)}</td></tr>`;
+  });
+  $("schedTbl").innerHTML = `<tr><th>№</th><th>Sana</th><th class="n">Summa</th><th>Holat</th><th class="n">Qoldiq</th></tr>` + rows.join("");
+  const realLeft = Math.max(0, Math.round((total - (b.total ? billPaidSum(b) : paidSum))*100)/100);
+  $("schedSum").innerHTML = `${b.total ? `Umumiy summa: <b>${fmt(b.total)}</b>` : `Rejadagi jami: <b>${fmt(planned)}</b>`} · to'landi <b style="color:var(--green)">${paidN}/${b.count}</b> (${fmt(paidSum)}) · qoldi <b>${fmt(realLeft)}</b>, ${b.count-paidN} ta to'lov`
+    + (b.total && Math.abs(planned - b.total) >= 1 ? `<br>⚠️ Jadvaldagi summalar yig'indisi (${fmt(planned)}) umumiy summadan ${planned > b.total ? "ko'p" : "kam"} — bank jadvaliga qarab oylik summalarni ✏️ bilan to'g'rilang.` : "")
+    + (fineSum ? `<br><span style="color:var(--red)">Kechikishlar bo'yicha taxminiy penya: ${fmt(fineSum)}</span>` : "");
+}
+$("schedClose").onclick = ()=>{ SCHED = null; $("schedBox").hidden = true; };
 const fineText = (b, days) => b.fine && days > 0 ? ` · penya ≈ ${fmt(b.fine*days)}` : "";
 const dim = ym => { const [y,m] = ym.split("-").map(Number); return new Date(y,m,0).getDate(); };
 const dueDate = (b, ym) => `${ym}-${String(Math.min(b.day, dim(ym))).padStart(2,"0")}`;
@@ -501,7 +562,7 @@ window.payBill = id=>{
   if (cand && confirm(`Bu oyda ${cand.date.slice(8)}.${cand.date.slice(5,7)} da "${b.cat}" bo'yicha ${fmt(cand.amt)} allaqachon kiritilgan${cand.note?` (${cand.note})`:""}.\n\nOK — shu yozuvni "${b.name}" ga bog'lash\nBekor — yangi yozuv qo'shish`)){
     S.paid[b.id+"|"+ym] = cand.id; save(); render(); return;
   }
-  const v = prompt(`"${b.name}" — ${ym} uchun ${inc?"tushgan":"to'langan"} summa:`, b.amt);
+  const v = prompt(`"${b.name}" — ${ym} uchun ${inc?"tushgan":"to'langan"} summa:`, planAmt(b, ym));
   if (v === null) return;
   const amt = num(v);
   if (!(amt>0)) return alert("Summa noto'g'ri.");
@@ -643,14 +704,15 @@ function renderBills(){
       return `<tr><td><b>${inc?"💰 ":""}${esc(b.name)}</b><div class="mut">har oy ${b.day}-kuni${b.count ? ` · ${payNo(b,ym)}-to'lov (${b.from.slice(5)}.${b.from.slice(0,4)} – ${billEnd(b).slice(5)}.${billEnd(b).slice(0,4)})` : ""} · ${esc(b.cat)} · ${cardLabel(b.card)}${b.fine ? ` · <span style="color:var(--red)">penya ${fmt(b.fine)}/kun</span>` : ""}</div>${b.total ? (()=>{ const pd = billPaidSum(b), lf = billLeft(b), pc = Math.min(100, pd/b.total*100);
           return `<div style="margin-top:4px;font-size:13px">${lf>0 ? `Qoldi: <b>${fmt(lf)}</b>` : `<b style="color:var(--green)">✅ To'liq to'landi</b>`} <span class="mut">· to'landi ${fmt(pd)} / ${fmt(b.total)}</span></div>
           <div style="background:var(--line);border-radius:4px;margin-top:3px;height:6px;max-width:320px"><div style="height:6px;border-radius:4px;width:${pc.toFixed(1)}%;background:var(--green)"></div></div>`; })() : ""}</td>
-        <td class="n" style="white-space:nowrap;${inc?"color:var(--green)":""}">${inc?"+":""}${fmt(paid ? isPaid(b,ym).amt : b.amt)}<div style="font-size:13px;color:${col}">${st.t}</div></td>
+        <td class="n" style="white-space:nowrap;${inc?"color:var(--green)":""}">${inc?"+":""}${fmt(paid ? isPaid(b,ym).amt : planAmt(b,ym))}<div style="font-size:13px;color:${col}">${st.t}</div></td>
         <td style="white-space:nowrap;text-align:right">${paid ? `<button class="ghost" onclick="unpayBill('${b.id}')" title="Belgini bekor qilish">↩️</button>` : inc ? `<button onclick="payBill('${b.id}')">Tushdi</button>` : `<button onclick="payBill('${b.id}')" style="background:var(--green);border-color:var(--green)">To'landi</button>`}
+          ${b.count && !inc ? `<button class="ghost" onclick="openSched('${b.id}')" title="To'lov jadvali">📋</button>` : ""}
           ${inc ? "" : `<button class="ghost" onclick="setBillTotal('${b.id}')" title="Umumiy summa (qarz) — qancha qolganini ko'rish uchun">🧾</button>`}
           <button class="ghost" onclick="window.open(calLink(S.bills.find(x=>x.id==='${b.id}')),'_blank','noopener')" title="Google Kalendarga eslatma qo'shish">📅</button>
           <button class="x" onclick="delBill('${b.id}')" title="O'chirish">✕</button></td></tr>`;
     }).join("");
     const part = arr => { const done = arr.filter(b=>isPaid(b,ym));
-      return {n:arr.length, tot:arr.reduce((s,b)=>s+b.amt,0), dn:done.length, dsum:done.reduce((s,b)=>s+isPaid(b,ym).amt,0), left:arr.filter(b=>!isPaid(b,ym)).reduce((s,b)=>s+b.amt,0)}; };
+      return {n:arr.length, tot:arr.reduce((s,b)=>s+planAmt(b,ym),0), dn:done.length, dsum:done.reduce((s,b)=>s+isPaid(b,ym).amt,0), left:arr.filter(b=>!isPaid(b,ym)).reduce((s,b)=>s+planAmt(b,ym),0)}; };
     const P = part(list.filter(b=>!isInc(b))), I = part(list.filter(isInc));
     $("billSum").innerHTML = [
       I.n ? `💰 Daromad: kutilgan ${fmt(I.tot)} · tushdi <b style="color:var(--green)">${fmt(I.dsum)}</b> · hali kutilmoqda <b>${fmt(I.left)}</b>` : "",
@@ -660,7 +722,7 @@ function renderBills(){
   const debts = S.bills.filter(b=>b.total && !isInc(b));
   if (debts.length) $("billSum").innerHTML += `${$("billSum").innerHTML ? "<br>" : ""}🧾 Qarzlar qoldig'i: <b>${fmt(debts.reduce((s,b)=>s+billLeft(b),0))}</b> · ` + debts.map(b=>`${esc(b.name)} — ${fmt(billLeft(b))}`).join(", ");
   const later = S.bills.filter(b=>b.from && b.from > ym).sort((a,b)=>a.from.localeCompare(b.from));
-  if (later.length) $("billSum").innerHTML += `${$("billSum").innerHTML ? "<br>" : ""}🗓 Keyinroq boshlanadi: ` + later.map(b=>`<b>${esc(b.name)}</b> — ${dueDate(b,b.from).split("-").reverse().join(".")} dan${b.count ? `, ${b.count} oy` : ""}`).join(", ");
+  if (later.length) $("billSum").innerHTML += `${$("billSum").innerHTML ? "<br>" : ""}🗓 Keyinroq boshlanadi: ` + later.map(b=>`<b>${esc(b.name)}</b> — ${dueDate(b,b.from).split("-").reverse().join(".")} dan${b.count ? `, ${b.count} oy <a href="#" onclick="openSched('${b.id}');return false">📋 jadval</a>` : ""}`).join(", ");
   // Yuqoridagi eslatma — joriy oy bo'yicha; penyali to'lovlar uchun o'tgan oylardagi to'lanmaganlari ham
   const cur = today.slice(0,7);
   const st = k => activeIn(cur).filter(b=>billStatus(b,cur).k===k);
@@ -1190,7 +1252,7 @@ function render(){
     ? `<tr><th>Sana</th><th>Tur</th><th>Kategoriya / manba</th><th>Karta</th><th>Izoh</th><th class="n">Summa</th><th></th></tr>` +
       sorted.map(x=>`<tr><td>${x.date}</td><td>${x.inc?'<span style="color:var(--green)">Daromad</span>':"Xarajat"}</td><td>${esc(x.k)}</td><td>${esc(cardLabel(x.card))}</td><td>${esc(x.note)}</td>
         <td class="n" style="color:${x.inc?"var(--green)":"inherit"}">${x.inc?"+":"−"}${fmt(x.amt)}</td><td class="acts"><button class="ghost" onclick="editRec('${x.inc?"inc":"exp"}','${x.id}')" title="Tahrirlash">✏️</button><button class="x" onclick="askDel('${x.inc?"inc":"exp"}','${x.id}')" title="O'chirish">✕</button></td></tr>`).join("")
-    : `<tr><td class="mut">Bu oyda hali yozuv yo'q</td></tr>`;  renderBills();
+    : `<tr><td class="mut">Bu oyda hali yozuv yo'q</td></tr>`;  renderBills(); if (SCHED) renderSched();
   renderGoals();
 }
 render();
