@@ -118,6 +118,23 @@
     #schedTbl td:nth-child(5){grid-row:2;grid-column:3;font-size:13px}
     #schedTbl td:nth-child(5)::before{content:"qoldiq "}
   }
+  /* Tezkor xarajat: "＋" tugmasi va pastdan chiqadigan oyna */
+  #fab{position:fixed;right:18px;bottom:22px;z-index:60;width:58px;height:58px;border-radius:50%;font-size:30px;line-height:1;padding:0;
+    box-shadow:0 4px 14px rgba(47,111,237,.45)}
+  #qa{position:fixed;inset:0;z-index:70;background:rgba(20,25,35,.38);display:flex;align-items:center;justify-content:center}
+  #qa[hidden]{display:none}
+  #qa .sheet{background:#fff;border-radius:16px;padding:16px;width:min(440px,100%);display:flex;flex-direction:column;gap:10px;max-height:90vh;overflow:auto}
+  #qaAmt{font-size:26px;font-weight:600;padding:10px 12px;text-align:center}
+  #qaCats{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
+  #qaCats button{background:#eef4fd;color:var(--ink);border-color:#d6e3fb;padding:11px 6px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #qaCats button:active{background:var(--acc);color:#fff}
+  #qa.shake #qaAmt{border-color:var(--red);animation:shk .3s}
+  @keyframes shk{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+  #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;z-index:80;background:#1d2330;color:#fff;border-radius:10px;padding:10px 14px;
+    display:flex;gap:12px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.25);max-width:calc(100% - 24px);font-size:14px}
+  #toast[hidden]{display:none}
+  #toast button{background:none;border:none;color:#9cc0ff;padding:2px 4px;font-weight:600;white-space:nowrap}
+  #toast span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   /* Telefon: pastki menyu — bir vaqtda bitta bo'lim guruhi ko'rinadi */
   #tabbar{display:none}
   @media (max-width:760px){
@@ -136,6 +153,10 @@
     #tabbar button span{font-size:20px;line-height:1.1;filter:grayscale(1);opacity:.7}
     #tabbar button.on{color:var(--acc);font-weight:600;background:#eef4fd}
     #tabbar button.on span{filter:none;opacity:1}
+    #fab{bottom:calc(76px + env(safe-area-inset-bottom));right:14px}
+    #toast{bottom:calc(80px + env(safe-area-inset-bottom));left:12px;right:84px;transform:none;justify-content:space-between;max-width:none}
+    #qa{align-items:flex-end}
+    #qa .sheet{border-radius:16px 16px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
     #payDot{position:absolute;top:2px;right:calc(50% - 18px);width:9px;height:9px;border-radius:50%;background:var(--red);border:2px solid #fff}
   }
 </style>
@@ -321,6 +342,24 @@
   </section>
 </main>
 
+<button id="fab" title="Tezkor xarajat qo'shish" aria-label="Tezkor xarajat qo'shish">＋</button>
+<div id="qa" hidden role="dialog" aria-modal="true" aria-labelledby="qaTitle">
+  <div class="sheet">
+    <div style="display:flex;align-items:center;gap:8px"><b id="qaTitle" style="flex:1;font-size:16px">⚡ Tezkor xarajat</b><button class="ghost" id="qaClose" aria-label="Yopish">✕</button></div>
+    <input type="text" id="qaAmt" class="money" inputmode="decimal" autocomplete="off" placeholder="Summa, so'm" aria-label="Summa">
+    <div class="mut">Kategoriyani bosing — xarajat darhol saqlanadi:</div>
+    <div id="qaCats"></div>
+    <details id="qaMore"><summary class="mut">Izoh, karta, sana</summary>
+      <div class="row" style="margin-top:8px">
+        <div><label for="qaNote">Izoh</label><input id="qaNote" placeholder="masalan Korzinka"></div>
+        <div><label for="qaCard">Karta</label><select id="qaCard"></select></div>
+        <div><label for="qaDate">Sana</label><input type="date" id="qaDate"></div>
+      </div>
+    </details>
+  </div>
+</div>
+<div id="toast" hidden></div>
+
 <nav id="tabbar" aria-label="Bo'limlar">
   <button data-go="home"><span>🏠</span>Asosiy</button>
   <button data-go="rec"><span>📄</span>Yozuvlar</button>
@@ -479,6 +518,54 @@ window.delCard = id=>{
   if (!confirm("Karta o'chirilsinmi? Uning xarajatlari 'Kartasiz' bo'lib qoladi.")) return;
   S.cards = S.cards.filter(c=>c.id!==id); tomb(id); [...S.exp, ...S.inc, ...(S.bills||[])].forEach(x=>{if(x.card===id)x.card=""}); save(); render();
 };
+// Limitga yaqinlashish / oshish ogohlantirishi
+function checkLimit(cat, date){
+  const lim = S.limits[cat];
+  if (!lim || !date.startsWith($("month").value)) return;
+  const spent = catSpent(cat);
+  if (spent > lim) alert(`⚠️ "${cat}" limitidan oshdingiz: ${fmt(spent)} / ${fmt(lim)} (+${fmt(spent-lim)})`);
+  else if (spent >= lim*0.8) alert(`"${cat}" limitining ${Math.round(spent/lim*100)}% ishlatildi. Qoldi: ${fmt(lim-spent)}`);
+}
+// ===== Tezkor xarajat =====
+let toastT;
+function toast(html, undo){
+  const t = $("toast"); clearTimeout(toastT);
+  t.innerHTML = `<span>${html}</span>` + (undo ? `<button id="toastUndo">↩️ Bekor</button>` : "");
+  t.hidden = false;
+  if (undo) $("toastUndo").onclick = ()=>{ undo(); t.hidden = true; };
+  toastT = setTimeout(()=>t.hidden = true, 5000);
+}
+function openQuick(){
+  // ko'p ishlatiladigan kategoriyalar oldinda (so'nggi 90 kun)
+  const since = new Date(Date.now() - 90*864e5).toISOString().slice(0,10), cnt = {};
+  S.exp.forEach(x=>{ if (x.date >= since) cnt[x.cat] = (cnt[x.cat]||0) + 1; });
+  const cats = allCats().map((c,i)=>({c,i})).sort((a,b)=>(cnt[b.c]||0)-(cnt[a.c]||0) || a.i-b.i).map(x=>x.c);
+  $("qaCats").innerHTML = cats.map(c=>`<button data-cat="${esc(c)}">${esc(c)}</button>`).join("");
+  $("qaCats").querySelectorAll("button").forEach(b=>b.onclick = ()=>quickSave(b.dataset.cat));
+  $("qaCard").innerHTML = $("eCard").innerHTML;
+  const lc = localStorage.getItem("xarajat_qcard");
+  if (lc !== null && [...$("qaCard").options].some(o=>o.value===lc)) $("qaCard").value = lc;
+  $("qaAmt").value = $("qaNote").value = ""; $("qaDate").value = today; $("qaMore").open = false;
+  $("qa").classList.remove("shake"); $("qa").hidden = false; $("fab").hidden = true;
+  setTimeout(()=>$("qaAmt").focus(), 50);
+}
+function closeQuick(){ $("qa").hidden = true; $("fab").hidden = false; }
+function quickSave(cat){
+  const amt = num($("qaAmt").value);
+  if (!(amt>0)){ $("qa").classList.remove("shake"); void $("qa").offsetWidth; $("qa").classList.add("shake"); $("qaAmt").focus(); return; }
+  const date = $("qaDate").value || today, card = $("qaCard").value;
+  const e = {id:uid(), date, amt, cat, card, note:$("qaNote").value.trim()};
+  S.exp.push(e); localStorage.setItem("xarajat_qcard", card);
+  closeQuick(); save(); render();
+  toast(`✓ ${fmt(amt)} · ${esc(cat)}`, ()=>delExp(e.id));
+  checkLimit(cat, date);
+}
+$("fab").onclick = openQuick;
+$("qaClose").onclick = closeQuick;
+$("qa").onclick = e=>{ if (e.target === $("qa")) closeQuick(); };
+document.addEventListener("keydown", e=>{ if (e.key === "Escape" && !$("qa").hidden) closeQuick(); });
+$("qaAmt").addEventListener("keydown", e=>{ if (e.key === "Enter"){ const f = $("qaCats").querySelector("button"); if (f) f.focus(); } });
+
 $("addExp").onclick = ()=>{
   const amt = num($("eAmt").value);
   if (!(amt>0)) return alert("Summani kiriting.");
@@ -487,12 +574,7 @@ $("addExp").onclick = ()=>{
   if (EDIT.exp) updateRec("exp", fields);
   else { S.exp.push({id:uid(), ...fields}); $("eAmt").value = $("eNote").value = ""; }
   save(); render();
-  const lim = S.limits[cat];
-  if (lim && date.startsWith($("month").value)){
-    const spent = catSpent(cat);
-    if (spent > lim) alert(`⚠️ "${cat}" limitidan oshdingiz: ${fmt(spent)} / ${fmt(lim)} (+${fmt(spent-lim)})`);
-    else if (spent >= lim*0.8) alert(`"${cat}" limitining ${Math.round(spent/lim*100)}% ishlatildi. Qoldi: ${fmt(lim-spent)}`);
-  }
+  checkLimit(cat, date);
 };
 window.delExp = id=>{
   S.exp = S.exp.filter(x=>x.id!==id); tomb(id);
