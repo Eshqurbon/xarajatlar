@@ -57,7 +57,7 @@
   .goal.done{border-color:#bfe5cf;background:#f3fbf6}
   .goal.done .fill{background:var(--green)}
   @media(max-width:600px){
-    #billWarn{margin:10px 10px 0!important;flex-wrap:wrap}
+    #billWarn,#debtWarn{margin:10px 10px 0!important;flex-wrap:wrap}
     /* Telefonda har bir to'lov — karta: nomi va summa yonma-yon, tugmalar pastda */
     #bills tbody{display:block}
     #bills tr{display:grid;grid-template-columns:minmax(0,1fr) auto;border-bottom:1px solid var(--line);padding:8px 0}
@@ -104,6 +104,8 @@
   .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
   #chart svg text{font-size:12px;fill:var(--mut);font-variant-numeric:tabular-nums}
   #chart .hit,#cchart .hit{cursor:pointer}
+  #chBody,#ccBody{overflow-x:auto}          /* keng jadval o'z ichida suriladi, sahifa emas */
+  #chartSec select,#ccSec select{max-width:100%}
   #cchart svg text{font-size:12px;fill:var(--mut);font-variant-numeric:tabular-nums}
   #ccSec{--grid:#eceef2}
   #ccLegend{flex-wrap:wrap;gap:6px 14px;margin-bottom:8px}
@@ -133,6 +135,14 @@
   .loan-bar i{display:block;height:100%;background:var(--green);border-radius:4px}
   .loan button{align-self:flex-start;padding:4px 10px;font-size:13px}
   @media(max-width:600px){ .bs-tiles{grid-template-columns:1fr 1fr;gap:8px} .bs-v{font-size:16px} .bs-t{padding:8px 10px} .bs-t:last-child:nth-child(odd){grid-column:1/-1} }
+  /* Qarz oldi-berdi */
+  .debt-form>div:last-child{display:flex;gap:8px}
+  .loan .btns{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .loan.late{border-color:#f3c1bc}
+  .loan details summary{cursor:pointer}
+  .loan .pay{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;font-variant-numeric:tabular-nums}
+  .loan b,.loan .mut{overflow-wrap:anywhere}
+  .kpi.go{cursor:pointer}
   /* PIN-kod qulfi */
   #lock{position:fixed;inset:0;z-index:200;background:var(--bg);display:none;align-items:center;justify-content:center;padding:20px}
   html.locked #lock,#lock.on{display:flex}
@@ -225,6 +235,7 @@
 
 <div id="backupWarn" class="note" style="display:none;max-width:1060px;margin:16px auto 0;display:none;align-items:center;gap:10px"></div>
 <div id="billWarn" class="note" style="display:none;max-width:1060px;margin:16px auto 0;align-items:center;gap:10px;background:#fdecea;border-color:#f3c1bc"></div>
+<div id="debtWarn" class="note" style="display:none;max-width:1060px;margin:16px auto 0;align-items:center;gap:10px"></div>
 
 <main>
   <div class="kpis wide" style="grid-column:1/-1" data-tab="home">
@@ -234,6 +245,8 @@
     <div class="kpi"><div class="l">Kunlik o'rtacha</div><div class="v" id="kAvg">0</div></div>
     <div class="kpi"><div class="l">Byudjet qoldig'i</div><div class="v" id="kLeft">—</div></div>
     <div class="kpi"><div class="l">O'tgan oyga nisbatan</div><div class="v" id="kPrev">—</div></div>
+    <div class="kpi go" id="kOutBox" hidden><div class="l">🤝 Menga qaytarishadi</div><div class="v" id="kOut" style="color:var(--green)"></div></div>
+    <div class="kpi go" id="kInBox" hidden><div class="l">🤝 Men qaytaraman</div><div class="v" id="kIn" style="color:var(--red)"></div></div>
   </div>
 
   <section class="wide" id="billSec" data-tab="pay">
@@ -260,6 +273,21 @@
       <div class="mut" style="margin-top:6px">Bank jadvalida biror oyning summasi boshqacha bo'lsa, o'sha qatordagi ✏️ ni bosib o'zgartiring.</div>
     </div>
     <div class="mut" style="margin-top:8px">"To'landi" — to'lov xarajatlarga, "Tushdi" — pul daromadlarga yoziladi (summani o'zgartirish mumkin). Oylik ikki qismda tushsa, ikkita daromad qo'shing: masalan "Avans" 20-kuni va "Oylik qolgani" 7-kuni. Eslatma vosita ochilganda ko'rinadi; vosita yopiq bo'lganda ham telefoningiz eslatishi uchun 📅 tugmasi bilan Google Kalendarga qo'shing.</div>
+  </section>
+
+  <section class="wide" id="debtSec" data-tab="pay">
+    <h2>🤝 Qarz oldi-berdi</h2>
+    <div class="row debt-form">
+      <div><label for="dbDir">Turi</label><select id="dbDir"><option value="out">Qarz berdim</option><option value="in">Qarz oldim</option></select></div>
+      <div><label for="dbName" id="dbNameLbl">Kimga</label><input id="dbName" placeholder="masalan Akmal"></div>
+      <div><label for="dbAmt">Summa (so'm)</label><input type="text" id="dbAmt" inputmode="decimal" autocomplete="off" class="money"></div>
+      <div><label for="dbDate">Sana</label><input type="date" id="dbDate"></div>
+      <div><label for="dbDue">Qaytarish muddati (ixtiyoriy)</label><input type="date" id="dbDue"></div>
+      <div><label for="dbNote">Izoh (ixtiyoriy)</label><input id="dbNote"></div>
+      <div><button id="addDebt">Qo'shish</button><button class="ghost" id="cancelDebt" hidden>Bekor qilish</button></div>
+    </div>
+    <div id="debts"></div>
+    <div class="mut" style="margin-top:8px">Qarz daromad yoki xarajat hisoblanmaydi, shuning uchun balansni o'zgartirmaydi. Bank krediti kabi har oy to'lanadigan qarzni yuqoridagi "Oylik to'lovlar"ga qo'shing.</div>
   </section>
 
   <section class="wide" id="goalSec" data-tab="goal">
@@ -698,6 +726,8 @@ function showTab(t){
   document.body.dataset.tab = t;
   document.querySelectorAll("#tabbar button").forEach(b=>b.classList.toggle("on", b.dataset.go===t));
   localStorage.setItem("xarajat_tab", t);
+  // Yashirin bo'limda grafikning eni 0 bo'ladi — bo'lim ochilganda ekran eniga moslab qayta chiziladi
+  if (t === "chart" && window._ready){ renderChart(); renderCatChart(); }
 }
 // Element boshqa bo'limda bo'lsa — avval o'sha bo'limga o'tish (telefonda)
 function reveal(el){ const t = el && el.closest("[data-tab]"); if (t) showTab(t.dataset.tab); }
@@ -895,6 +925,108 @@ function renderGoals(){
   const ym = $("month").value, monthIn = S.contrib.filter(c=>!c.init && c.date.startsWith(ym)).reduce((s,c)=>s+c.amt,0);
   $("goalSum").innerHTML = `Jami jamg'arilgan: <b>${fmt(totSaved)}</b> / ${fmt(totTarget)} · tanlangan oyda: <b>${monthIn>=0?"+":"−"}${fmt(Math.abs(monthIn))}</b>`;
 }
+
+// ===== Qarz oldi-berdi =====
+// debts: {id, dir:"out" (berdim) | "in" (oldim), name, amt, date, due, note}; debtPays: {id, debt, date, time, amt} — qaytarilgan qismlar
+if (!S.debts) S.debts = [];
+if (!S.debtPays) S.debtPays = [];
+let debtEdit = null;                            // tahrirlanayotgan qarz id si
+const debtPaid = id => Math.round(S.debtPays.filter(p=>p.debt===id).reduce((s,p)=>s+p.amt, 0)*100)/100;
+const debtLeft = d => Math.max(0, Math.round((d.amt - debtPaid(d.id))*100)/100);
+const debtTotal = dir => S.debts.filter(d=>d.dir===dir).reduce((s,d)=>s+debtLeft(d), 0);
+// Oy davomida qarz hisobiga qo'lga kirgan (+) yoki qo'ldan chiqqan (−) pul
+function debtFlow(ym){
+  const dirOf = new Map(S.debts.map(d=>[d.id, d.dir]));
+  return S.debts.filter(d=>d.date.startsWith(ym)).reduce((s,d)=>s + (d.dir==="in" ? d.amt : -d.amt), 0)
+    + S.debtPays.filter(p=>p.date.startsWith(ym)).reduce((s,p)=>s + (dirOf.get(p.debt)==="in" ? -p.amt : p.amt), 0);
+}
+const debtDirUi = ()=>{ $("dbNameLbl").textContent = $("dbDir").value === "in" ? "Kimdan" : "Kimga"; };
+$("dbDir").onchange = debtDirUi;
+$("dbDate").value = today;
+function endDebtEdit(){
+  debtEdit = null;
+  $("addDebt").textContent = "Qo'shish"; $("cancelDebt").hidden = true;
+  $("dbName").value = $("dbAmt").value = $("dbDue").value = $("dbNote").value = ""; $("dbDate").value = today;
+}
+$("cancelDebt").onclick = endDebtEdit;
+$("addDebt").onclick = ()=>{
+  const name = $("dbName").value.trim(), amt = num($("dbAmt").value), date = $("dbDate").value || today, due = $("dbDue").value;
+  if (!name) return alert("Ismini kiriting.");
+  if (!(amt>0)) return alert("Summani kiriting.");
+  if (due && due < date) return alert("Qaytarish muddati qarz sanasidan oldin bo'lmasin.");
+  const fields = {dir:$("dbDir").value, name, amt, date, due, note:$("dbNote").value.trim()};
+  const old = debtEdit && S.debts.find(x=>x.id===debtEdit);
+  if (old && amt < debtPaid(old.id)) return alert(`Bu qarzning ${fmt(debtPaid(old.id))} qismi qaytarilgan — summa undan kam bo'lmasin.`);
+  if (old) Object.assign(old, fields, {u:Date.now()});
+  else S.debts.push({id:uid(), ...fields});
+  endDebtEdit(); save(); render();
+};
+window.editDebt = id=>{
+  const d = S.debts.find(x=>x.id===id); if (!d) return;
+  debtEdit = id;
+  $("dbDir").value = d.dir; $("dbName").value = d.name; $("dbAmt").value = moneyStr(d.amt); $("dbDate").value = d.date; $("dbDue").value = d.due || ""; $("dbNote").value = d.note || "";
+  debtDirUi(); $("addDebt").textContent = "Yangilash"; $("cancelDebt").hidden = false;
+  $("debtSec").scrollIntoView({behavior:"smooth", block:"start"});
+};
+window.payDebt = id=>{
+  const d = S.debts.find(x=>x.id===id); if (!d) return;
+  const left = debtLeft(d);
+  const v = prompt(`${d.name} — qancha ${d.dir==="in" ? "qaytardingiz" : "qaytardi"}? (qolgan: ${fmt(left)})`, moneyStr(left));
+  if (v === null) return;
+  const amt = num(v);
+  if (!(amt>0)) return alert("Summa noto'g'ri.");
+  if (amt > left) return alert(`Qolgan qarz ${fmt(left)} — undan ko'p kiritib bo'lmaydi.`);
+  const p = {id:uid(), debt:id, date:today, time:nowTime(), amt};
+  S.debtPays.push(p); save(); render();
+  toast(amt === left ? `✓ ${esc(d.name)} — qarz yopildi` : `✓ ${fmt(amt)} · ${esc(d.name)}`, ()=>dropDebtPay(p.id));
+};
+function dropDebtPay(pid){ S.debtPays = S.debtPays.filter(p=>p.id!==pid); tomb(pid); save(); render(); }
+window.delDebtPay = pid=>{
+  const p = S.debtPays.find(x=>x.id===pid);
+  if (p && confirm(`${dmy(p.date)} dagi ${fmt(p.amt)} qaytarish yozuvi o'chirilsinmi?`)) dropDebtPay(pid);
+};
+window.delDebt = id=>{
+  const d = S.debts.find(x=>x.id===id); if (!d) return;
+  if (!confirm(`${d.name} — ${fmt(d.amt)} qarz yozuvi o'chirilsinmi? Qaytarish tarixi ham o'chadi.`)) return;
+  if (debtEdit === id) endDebtEdit();
+  S.debtPays.filter(p=>p.debt===id).forEach(p=>tomb(p.id));
+  S.debtPays = S.debtPays.filter(p=>p.debt!==id);
+  S.debts = S.debts.filter(x=>x.id!==id); tomb(id); save(); render();
+};
+function debtDueText(d){
+  const n = dayDiff(d.due, today);
+  return n < 0 ? `${-n} kun kechikdi` : n === 0 ? "bugun" : `${n} kun qoldi`;
+}
+function renderDebts(){
+  const open = S.debts.filter(d=>debtLeft(d)>0), closed = S.debts.filter(d=>!debtLeft(d));
+  const order = (a,b)=>(a.due||"9999").localeCompare(b.due||"9999") || a.date.localeCompare(b.date);
+  const card = d=>{
+    const left = debtLeft(d), paid = debtPaid(d.id), late = left > 0 && d.due && d.due < today, isIn = d.dir==="in";
+    const pays = S.debtPays.filter(p=>p.debt===d.id).sort((a,b)=>dtKey(b).localeCompare(dtKey(a)));
+    return `<div class="loan${late ? " late" : ""}">
+      <div class="loan-h"><b>${esc(d.name)}</b><b style="color:${!left ? "var(--mut)" : isIn ? "var(--red)" : "var(--green)"}">${left ? fmt(left) : "✅ Yopildi"}</b></div>
+      ${paid && left ? `<div class="loan-bar"><i style="width:${(paid/d.amt*100).toFixed(1)}%"></i></div>` : ""}
+      <div class="mut">${isIn ? "Oldim" : "Berdim"}: ${fmt(d.amt)} · ${dmy(d.date)}${paid && left ? ` · qaytarildi ${fmt(paid)}` : ""}</div>
+      ${d.due && left ? `<div class="mut">Muddat: ${dmy(d.due)} · <span style="${late ? "color:var(--red)" : dayDiff(d.due, today) <= 3 ? "color:#b46b00" : ""}">${debtDueText(d)}</span></div>` : ""}
+      ${d.note ? `<div class="mut">${esc(d.note)}</div>` : ""}
+      ${pays.length ? `<details><summary class="mut">Qaytarishlar (${pays.length})</summary>${pays.map(p=>`<div class="pay"><span class="mut">${dfmt(p)}</span><span>${fmt(p.amt)}<button class="x" onclick="delDebtPay('${p.id}')" title="O'chirish">✕</button></span></div>`).join("")}</details>` : ""}
+      <div class="btns">${left ? `<button onclick="payDebt('${d.id}')" style="background:var(--green);border-color:var(--green)">${isIn ? "Qaytardim" : "Qaytardi"}</button>` : ""}
+        <button class="ghost" onclick="editDebt('${d.id}')" title="Tahrirlash">✏️</button>
+        <button class="x" onclick="delDebt('${d.id}')" title="O'chirish" style="margin-left:auto">✕</button></div></div>`; };
+  const group = (dir, title)=>{ const l = open.filter(d=>d.dir===dir).sort(order);
+    return l.length ? `<div class="bs-h">${title}: ${fmt(debtTotal(dir))}</div><div class="loans">${l.map(card).join("")}</div>` : ""; };
+  $("debts").innerHTML = (group("out", "Menga qaytarishadi") + group("in", "Men qaytaraman") || `<div class="mut">${closed.length ? "Ochiq qarz yo'q." : "Hali qarz yozilmagan."}</div>`)
+    + (closed.length ? `<details style="margin-top:8px"><summary class="mut" style="cursor:pointer">Yopilgan qarzlar (${closed.length})</summary><div class="loans" style="margin-top:8px">${closed.sort((a,b)=>b.date.localeCompare(a.date)).map(card).join("")}</div></details>` : "");
+  for (const [dir, box, val] of [["out","kOutBox","kOut"],["in","kInBox","kIn"]]){ const t = debtTotal(dir); $(box).hidden = !t; $(val).textContent = fmt(t); }
+  // Eslatma: muddati o'tgan yoki 3 kun ichida keladigan qarzlar
+  const near = open.filter(d=>d.due && dayDiff(d.due, today) <= 3).sort(order), el = $("debtWarn");
+  el.style.display = near.length ? "flex" : "none";
+  if (!near.length) return;
+  el.innerHTML = `<span style="flex:1">🤝 Qarz muddati: ${near.map(d=>`<b>${esc(d.name)}</b>${d.dir==="in" ? "ga qaytarishingiz kerak" : " sizga qaytarishi kerak"} (${fmt(debtLeft(d))}, ${debtDueText(d)})`).join(", ")}.</span><button id="debtGo">Ko'rish</button>`;
+  $("debtGo").onclick = goDebts;
+}
+function goDebts(){ reveal($("debtSec")); $("debtSec").scrollIntoView({behavior:"smooth"}); }
+$("kOutBox").onclick = $("kInBox").onclick = goDebts;
 
 // ===== To'lovlar xulosasi: shu oy + kreditlar =====
 function loanInfo(b){
@@ -1097,7 +1229,7 @@ function applyBackup(j){
   const when = j.created ? new Date(j.created).toLocaleString("ru-RU") : "noma'lum vaqt";
   if (!confirm(`Zaxira nusxa: ${when}\n${d.exp.length} ta xarajat, ${(d.inc||[]).length} ta daromad, ${d.cards.length} ta karta.\n\nHozirgi barcha ma'lumotlar shu nusxa bilan ALMASHTIRILADI. Davom etilsinmi?`)) return;
   Object.keys(S).forEach(k=>delete S[k]);
-  Object.assign(S, {cards:[], exp:[], inc:[], bills:[], paid:{}, goals:[], contrib:[], budget:0, limits:{}}, d);
+  Object.assign(S, {cards:[], exp:[], inc:[], bills:[], paid:{}, goals:[], contrib:[], debts:[], debtPays:[], budget:0, limits:{}}, d);
   if (!S.cats) S.cats = CATS.filter(c=>c!=="Boshqa").map(name=>({name, kw:KEYWORDS[name]||[]}));
   S.lastBackup = j.created || S.lastBackup;
   save(true); localStorage.setItem("xarajat_dirty","1");
@@ -1205,6 +1337,9 @@ function mergeData(L, R, localWins){
   out.goals = byId(L.goals||[], R.goals||[]);
   const gids = new Set(out.goals.map(g=>g.id));
   out.contrib = byId(L.contrib||[], R.contrib||[]).filter(c=>gids.has(c.goal));
+  out.debts = byId(L.debts||[], R.debts||[]);
+  const dids = new Set(out.debts.map(d=>d.id));
+  out.debtPays = byId(L.debtPays||[], R.debtPays||[]).filter(p=>dids.has(p.debt));
   const eids = new Set([...out.exp, ...out.inc].map(x=>x.id)), bids = new Set(out.bills.map(b=>b.id));
   Object.keys(out.paid).forEach(k=>{ if (!eids.has(out.paid[k]) || !bids.has(k.split("|")[0])) delete out.paid[k]; });
   const cm = new Map(); [...(L.cats||[]), ...(R.cats||[])].forEach(c=>cm.set(c.name, c));
@@ -1231,7 +1366,7 @@ async function driveSync(){
       const j = await gfetch(`https://www.googleapis.com/drive/v3/files/${remote.id}?alt=media`).then(r=>r.json());
       if (j && j.app==="xarajatlar" && j.data){
         const merged = mergeData(JSON.parse(JSON.stringify(S)), j.data, dirty);
-        Object.keys(S).forEach(k=>delete S[k]); Object.assign(S, {cards:[], exp:[], inc:[], bills:[], paid:{}, goals:[], contrib:[], budget:0, limits:{}}, merged);
+        Object.keys(S).forEach(k=>delete S[k]); Object.assign(S, {cards:[], exp:[], inc:[], bills:[], paid:{}, goals:[], contrib:[], debts:[], debtPays:[], budget:0, limits:{}}, merged);
         if (!S.cats) S.cats = CATS.filter(c=>c!=="Boshqa").map(name=>({name, kw:KEYWORDS[name]||[]}));
         $("budget").value = moneyStr(S.budget);
         save(true); render();
@@ -1479,6 +1614,7 @@ function reportHtml(ym){
     return `<tr><td>${isInc(b)?"💰 ":""}${esc(b.name)}<div class="m">har oy ${b.day}-kuni${b.count ? ` · ${payNo(b,ym)}-to'lov` : ""}</div></td><td class="n">${fmt(p ? p.amt : planAmt(b,ym))}</td><td class="${st.k==="late" && !isInc(b) ? "r" : st.k==="paid" ? "g" : ""}">${esc(st.t)}</td></tr>`; });
   const debts = S.bills.filter(b=>b.total && !isInc(b));
   const debtRows = debts.map(b=>`<tr><td>${esc(b.name)}</td><td class="n">${fmt(b.total)}</td><td class="n">${fmt(billPaidSum(b))}</td><td class="n"><b>${fmt(billLeft(b))}</b></td></tr>`);
+  const odRows = S.debts.filter(d=>debtLeft(d)>0).map(d=>`<tr><td>${esc(d.name)}${d.note ? `<div class="m">${esc(d.note)}</div>` : ""}</td><td>${d.dir==="in" ? "Oldim" : "Berdim"}</td><td>${dmy(d.date)}</td><td>${d.due ? dmy(d.due) : "—"}</td><td class="n">${fmt(d.amt)}</td><td class="n"><b>${fmt(debtLeft(d))}</b></td></tr>`);
   const goalRows = S.goals.map(g=>{ const sv = goalSaved(g.id);
     return `<tr><td>${esc(g.name)}${bar(sv,g.target,"#2f6fed")}</td><td class="n">${fmt(sv)}</td><td class="n">${fmt(g.target)}</td><td class="n">${pct(sv,g.target)}</td></tr>`; });
   // Barcha yozuvlar
@@ -1513,6 +1649,7 @@ function reportHtml(ym){
   </div>
   ${billRows.length ? `<h2>Oylik to'lovlar va daromadlar</h2>${tbl([["Nomi"],["Summa",1],["Holat"]], billRows, "")}` : ""}
   ${debtRows.length ? `<h2>Qarzlar qoldig'i</h2>${tbl([["Nomi"],["Umumiy",1],["To'landi",1],["Qoldi",1]], debtRows, "")}` : ""}
+  ${odRows.length ? `<h2>Qarz oldi-berdi (hozirgi holat)</h2>${tbl([["Kim"],["Turi"],["Sana"],["Muddat"],["Summa",1],["Qoldi",1]], odRows, "")}` : ""}
   ${goalRows.length ? `<h2>Jamg'arma maqsadlari</h2>${tbl([["Maqsad"],["Yig'ildi",1],["Kerak",1],["%",1]], goalRows, "")}` : ""}
   <h2>Barcha yozuvlar (${recs.length})</h2>
   ${tbl([["Sana va vaqt"],["Tur"],["Kategoriya / manba"],["Karta"],["Izoh"],["Summa",1]], recRows, "Bu oyda yozuv yo'q.")}
@@ -1571,8 +1708,10 @@ function render(){
   $("kBal").textContent = (bal>0?"+":"") + fmt(bal);
   $("kBal").style.color = bal<0 ? "var(--red)" : bal>0 ? "var(--green)" : "";
   const toGoals = S.contrib.filter(c=>!c.init && c.date.startsWith(ym)).reduce((s,c)=>s+c.amt,0);
-  $("kSave").textContent = (incTotal ? (bal>=0 ? `Daromadning ${Math.round(bal/incTotal*100)}% tejaldi` : `Daromaddan ${fmt(-bal)} ko'p sarflandi`) : "")
-    + (toGoals>0 ? ` · shundan ${fmt(toGoals)} jamg'armaga o'tkazildi` : toGoals<0 ? ` · jamg'armadan ${fmt(-toGoals)} yechildi` : "");
+  const df = debtFlow(ym);
+  $("kSave").textContent = ((incTotal ? (bal>=0 ? `Daromadning ${Math.round(bal/incTotal*100)}% tejaldi` : `Daromaddan ${fmt(-bal)} ko'p sarflandi`) : "")
+    + (toGoals>0 ? ` · shundan ${fmt(toGoals)} jamg'armaga o'tkazildi` : toGoals<0 ? ` · jamg'armadan ${fmt(-toGoals)} yechildi` : "")
+    + (df ? ` · qarz hisobida ${df>0?"+":"−"}${fmt(Math.abs(df))}` : "")).replace(/^ · /, "");
   $("kAvg").textContent = fmt(total/days);
   if (S.budget){
     const left = S.budget-total;
@@ -1593,10 +1732,12 @@ function render(){
       sorted.map(x=>`<tr><td style="white-space:nowrap">${dfmt(x)}</td><td>${x.inc?'<span style="color:var(--green)">Daromad</span>':"Xarajat"}</td><td>${esc(x.k)}</td><td>${esc(cardLabel(x.card))}</td><td>${esc(x.note)}</td>
         <td class="n" style="color:${x.inc?"var(--green)":"inherit"}">${x.inc?"+":"−"}${fmt(x.amt)}</td><td class="acts"><button class="ghost" onclick="editRec('${x.inc?"inc":"exp"}','${x.id}')" title="Tahrirlash">✏️</button><button class="x" onclick="askDel('${x.inc?"inc":"exp"}','${x.id}')" title="O'chirish">✕</button></td></tr>`).join("")
     : `<tr><td class="mut">Bu oyda hali yozuv yo'q</td></tr>`;  renderBills(); if (SCHED) renderSched();
-  $("payDot").hidden = $("billWarn").style.display === "none";
+  renderDebts();
+  $("payDot").hidden = $("billWarn").style.display === "none" && $("debtWarn").style.display === "none";
   renderGoals();
 }
 render();
+window._ready = true;
 driveIdle();
 
 // ===== PIN-kod: qulf ekrani =====
