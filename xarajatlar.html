@@ -40,10 +40,10 @@
   main>*{min-width:0}   /* keng jadval yoki grafik ustunni kengaytirib yubormasin */
   @media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}}
   /* Keng jadvallar o'z joyida suriladi, sahifa emas */
-  #list,#cats,#byCat,#byCard,#bySrc,#bills{display:block;overflow-x:auto}
-  #list tbody,#byCat tbody,#byCard tbody,#bySrc tbody,#bills tbody{display:table;width:100%}
+  .recs,#cats,#byCat,#byCard,#bySrc,#bills{display:block;overflow-x:auto}
+  .recs tbody,#byCat tbody,#byCard tbody,#bySrc tbody,#bills tbody{display:table;width:100%}
   #bills button{padding:5px 10px}
-  #list td.acts button{padding:4px 8px;margin-left:4px}
+  .recs td.acts button{padding:4px 8px;margin-left:4px}
   .editing{outline:2px solid var(--acc);outline-offset:4px;border-radius:10px}
   #goals{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px}
   .goal .top>*{min-width:0}
@@ -82,17 +82,18 @@
     input,select,button{font-size:16px;padding:9px 10px}  /* iPhone kattalashtirmasin */
     button.x{padding:6px 10px;font-size:16px}
     /* Telefonda har bir yozuv — karta: sana va summa tepada, qolgani pastda, tugmalar doim ko'rinadi */
-    #list tbody{display:block}
-    #list tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:8px;border-bottom:1px solid var(--line);padding:8px 0}
-    #list tr:first-child{display:none}
-    #list td{border:none;padding:1px 2px}
-    #list td:nth-child(1){grid-row:1;grid-column:1;color:var(--mut);font-size:13px}
-    #list td:nth-child(2){grid-row:1;grid-column:2;font-size:13px}
-    #list td:nth-child(6){grid-row:1;grid-column:3;font-weight:600}
-    #list td:nth-child(3){grid-row:2;grid-column:1/3}
-    #list td:nth-child(4),#list td:nth-child(5){grid-column:1/3;color:var(--mut);font-size:13px}
-    #list td:nth-child(4):empty,#list td:nth-child(5):empty{display:none}
-    #list td.acts{grid-row:2/span 3;grid-column:3;align-self:center;text-align:right;white-space:nowrap}
+    .recs tbody{display:block}
+    .recs tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:8px;border-bottom:1px solid var(--line);padding:8px 0}
+    .recs tr:first-child{display:none}
+    .recs tr.empty{display:block}
+    .recs td{border:none;padding:1px 2px}
+    .recs td:nth-child(1){grid-row:1;grid-column:1;color:var(--mut);font-size:13px}
+    .recs td:nth-child(2){grid-row:1;grid-column:2;font-size:13px}
+    .recs td:nth-child(6){grid-row:1;grid-column:3;font-weight:600}
+    .recs td:nth-child(3){grid-row:2;grid-column:1/3}
+    .recs td:nth-child(4),.recs td:nth-child(5){grid-column:1/3;color:var(--mut);font-size:13px}
+    .recs td:nth-child(4):empty,.recs td:nth-child(5):empty{display:none}
+    .recs td.acts{grid-row:2/span 3;grid-column:3;align-self:center;text-align:right;white-space:nowrap}
     #driveSec .row{grid-template-columns:repeat(3,minmax(0,1fr))!important;align-items:stretch}
     #driveSec .row>div:first-child{grid-column:1/-1}
     #driveSec .row button{width:100%;height:100%;padding:9px 4px;font-size:14px}
@@ -135,6 +136,12 @@
   .loan-bar i{display:block;height:100%;background:var(--green);border-radius:4px}
   .loan button{align-self:flex-start;padding:4px 10px;font-size:13px}
   @media(max-width:600px){ .bs-tiles{grid-template-columns:1fr 1fr;gap:8px} .bs-v{font-size:16px} .bs-t{padding:8px 10px} .bs-t:last-child:nth-child(odd){grid-column:1/-1} }
+  /* Qidiruv */
+  .srch{display:flex;gap:8px}
+  .srch input{flex:1;min-width:0}
+  #srSec summary{cursor:pointer;padding:8px 0}
+  #srSum{margin:8px 0;font-variant-numeric:tabular-nums}
+  #srSec [hidden]{display:none}
   /* Karta qoldiqlari va summa so'raydigan oyna */
   .bal-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px}
   .bal-h h2{margin:0;flex:1}
@@ -409,6 +416,26 @@
     <table id="bySrc"></table>
   </section>
 
+  <section class="wide" data-tab="rec" id="srSec">
+    <h2>🔎 Qidiruv</h2>
+    <div class="srch"><input type="text" id="srText" autocomplete="off" enterkeyhint="search" placeholder="Barcha oylardan: izoh, kategoriya, summa…" aria-label="Qidiruv"><button class="ghost" id="srClear" hidden>Tozalash</button></div>
+    <details id="srMore"><summary class="mut">Filtrlar<span id="srCnt"></span></summary>
+      <div class="row">
+        <div><label for="srPer">Davr</label><select id="srPer"><option value="">Barcha oylar</option><option value="month">Tanlangan oy</option><option value="m3">Oxirgi 3 oy</option><option value="year">Shu yil</option><option value="range">Sana oralig'i</option></select></div>
+        <div id="srFromBox" hidden><label for="srFrom">Sanadan</label><input type="date" id="srFrom"></div>
+        <div id="srToBox" hidden><label for="srTo">Sanagacha</label><input type="date" id="srTo"></div>
+        <div><label for="srType">Turi</label><select id="srType"><option value="">Hammasi</option><option value="exp">Xarajat</option><option value="inc">Daromad</option></select></div>
+        <div><label for="srCat">Kategoriya / manba</label><select id="srCat"></select></div>
+        <div><label for="srCard">Karta</label><select id="srCard"></select></div>
+        <div><label for="srMin">Summa, kamida</label><input type="text" id="srMin" inputmode="decimal" autocomplete="off" class="money"></div>
+        <div><label for="srMax">Summa, ko'pi bilan</label><input type="text" id="srMax" inputmode="decimal" autocomplete="off" class="money"></div>
+      </div>
+    </details>
+    <div id="srSum" aria-live="polite"></div>
+    <table id="srList" class="recs"></table>
+    <button class="ghost" id="srNext" hidden style="margin-top:8px"></button>
+  </section>
+
   <section class="wide" data-tab="rec" id="repSec">
     <h2>📄 Oylik hisobot</h2>
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
@@ -430,7 +457,7 @@
 
   <section class="wide" data-tab="rec">
     <h2>Shu oy yozuvlari</h2>
-    <table id="list"></table>
+    <table id="list" class="recs"></table>
   </section>
 
   <section class="wide" id="pinSec" data-tab="set">
@@ -1802,6 +1829,65 @@ function printReport(){
 }
 $("pdfBtn").onclick = printReport;
 
+// ===== Yozuvlar jadvali va qidiruv =====
+const asExp = x => ({...x, inc:false, k:x.cat}), asInc = x => ({...x, inc:true, k:x.src});
+const newest = (a,b) => dtKey(b).localeCompare(dtKey(a));
+const recCard = id => { const c = S.cards.find(c=>c.id===id); return c ? `${c.name} •••• ${c.last4}` : "Kartasiz / naqd"; };
+function recTable(rows, empty){
+  if (!rows.length) return `<tr class="empty"><td class="mut">${empty}</td></tr>`;
+  return `<tr><th>Sana</th><th>Tur</th><th>Kategoriya / manba</th><th>Karta</th><th>Izoh</th><th class="n">Summa</th><th></th></tr>` +
+    rows.map(x=>`<tr><td style="white-space:nowrap">${dfmt(x)}</td><td>${x.inc?'<span style="color:var(--green)">Daromad</span>':"Xarajat"}</td><td>${esc(x.k)}</td><td>${esc(recCard(x.card))}</td><td>${esc(x.note||"")}</td>
+      <td class="n" style="color:${x.inc?"var(--green)":"inherit"}">${x.inc?"+":"−"}${fmt(x.amt)}</td><td class="acts"><button class="ghost" onclick="editRec('${x.inc?"inc":"exp"}','${x.id}')" title="Tahrirlash">✏️</button><button class="x" onclick="askDel('${x.inc?"inc":"exp"}','${x.id}')" title="O'chirish">✕</button></td></tr>`).join("");
+}
+const SR_FILTERS = ["srPer","srType","srCat","srCard","srMin","srMax"], SR_PAGE = 50;
+let srShown = SR_PAGE;
+// Katta-kichik harf va tutuq belgisining turli ko'rinishlari (o' oʻ o‘ o`) farq qilmaydi
+const srNorm = t => String(t).toLowerCase().replace(/['`´ʻʼ‘’]/g, "").replace(/\u00a0/g, " ");
+function srRange(){
+  const per = $("srPer").value, ym = $("month").value, cur = today.slice(0,7);
+  if (per === "month") return [ym+"-01", ym+"-31"];
+  if (per === "m3") return [addMonths(cur, -2)+"-01", cur+"-31"];
+  if (per === "year") return [today.slice(0,4)+"-01-01", today.slice(0,4)+"-12-31"];
+  if (per === "range") return [$("srFrom").value, $("srTo").value];
+  return ["",""];
+}
+function searchRecs(){
+  const raw = srNorm($("srText").value).trim();
+  const words = /^[\d\s.,]+$/.test(raw) && !/\d\.\d{2}\b/.test(raw) ? [raw.replace(/\s/g, "").replace(".", ",")] : raw.split(/\s+/).filter(Boolean);   // "35 000" — bitta son
+  const [from, to] = srRange(), type = $("srType").value, cat = $("srCat").value, card = $("srCard").value, min = num($("srMin").value), max = num($("srMax").value);
+  return [...S.exp.map(asExp), ...S.inc.map(asInc)].filter(x=>{
+    if ((from && x.date < from) || (to && x.date > to)) return false;
+    if (type && (type === "inc") !== x.inc) return false;
+    if (cat && cat !== (x.inc ? "i:" : "e:") + x.k) return false;
+    if (card && (card === "-" ? S.cards.some(c=>c.id===x.card) : x.card !== card)) return false;
+    if (x.amt < min || x.amt > max) return false;
+    if (!words.length) return true;
+    const hay = srNorm([x.k, x.note||"", recCard(x.card), x.inc ? "daromad" : "xarajat", dmy(x.date), String(x.amt).replace(".", ",")].join(" | "));
+    return words.every(w=>hay.includes(w));
+  }).sort(newest);
+}
+function renderSearch(){
+  const fill = (id, html)=>{ const v = $(id).value; $(id).innerHTML = html; $(id).value = v; if ($(id).selectedIndex < 0) $(id).value = ""; };
+  const grp = (t, p, names)=>names.length ? `<optgroup label="${t}">${names.map(n=>`<option value="${esc(p+n)}">${esc(n)}</option>`).join("")}</optgroup>` : "";
+  fill("srCat", `<option value="">Hammasi</option>` + grp("Xarajat", "e:", [...new Set([...allCats(), ...S.exp.map(x=>x.cat)])]) + grp("Daromad", "i:", [...new Set(S.inc.map(x=>x.src))]));
+  fill("srCard", `<option value="">Hammasi</option><option value="-">Kartasiz / naqd</option>` + S.cards.map(c=>`<option value="${c.id}">${esc(recCard(c.id))}</option>`).join(""));
+  $("srFromBox").hidden = $("srToBox").hidden = $("srPer").value !== "range";
+  const nf = SR_FILTERS.filter(id=>$(id).value).length, on = nf > 0 || !!$("srText").value.trim();
+  $("srCnt").textContent = nf ? ` (${nf} ta tanlangan)` : "";
+  $("srClear").hidden = $("srSum").hidden = $("srList").hidden = !on;
+  if (!on){ $("srNext").hidden = true; $("srList").innerHTML = $("srSum").innerHTML = ""; return; }
+  const rows = searchRecs(), sum = inc => rows.filter(x=>x.inc===inc).reduce((s,x)=>s+x.amt, 0), e = sum(false), i = sum(true);
+  $("srSum").innerHTML = rows.length ? `<b>${rows.length}</b> ta yozuv${e ? ` · xarajat <b>${fmt(e)}</b>` : ""}${i ? ` · daromad <b style="color:var(--green)">${fmt(i)}</b>` : ""}` : "";
+  $("srList").innerHTML = recTable(rows.slice(0, srShown), "Hech narsa topilmadi. So'zni qisqartiring yoki filtrlarni kamaytiring.");
+  $("srNext").hidden = rows.length <= srShown;
+  $("srNext").textContent = `Yana ko'rsatish (${rows.length - srShown} ta qoldi)`;
+}
+const srGo = ()=>{ srShown = SR_PAGE; renderSearch(); };
+let srT; ["srText","srMin","srMax"].forEach(id=>$(id).addEventListener("input", ()=>{ clearTimeout(srT); srT = setTimeout(srGo, 150); }));
+["srPer","srFrom","srTo","srType","srCat","srCard"].forEach(id=>$(id).addEventListener("change", srGo));
+$("srNext").onclick = ()=>{ srShown += SR_PAGE; renderSearch(); };
+$("srClear").onclick = ()=>{ ["srText","srFrom","srTo",...SR_FILTERS].forEach(id=>$(id).value = ""); srGo(); };
+
 function render(){
   renderBackupWarn();
   renderChart();
@@ -1859,12 +1945,9 @@ function render(){
 
   $("byCat").innerHTML = catTable(cur, total);
   $("byCard").innerHTML = barTable(sumBy(cur,"card"), total, cardLabel);
-  const sorted = [...cur.map(x=>({...x, inc:false, k:x.cat})), ...curInc.map(x=>({...x, inc:true, k:x.src}))].sort((a,b)=>dtKey(b).localeCompare(dtKey(a)));
-  $("list").innerHTML = sorted.length
-    ? `<tr><th>Sana</th><th>Tur</th><th>Kategoriya / manba</th><th>Karta</th><th>Izoh</th><th class="n">Summa</th><th></th></tr>` +
-      sorted.map(x=>`<tr><td style="white-space:nowrap">${dfmt(x)}</td><td>${x.inc?'<span style="color:var(--green)">Daromad</span>':"Xarajat"}</td><td>${esc(x.k)}</td><td>${esc(cardLabel(x.card))}</td><td>${esc(x.note)}</td>
-        <td class="n" style="color:${x.inc?"var(--green)":"inherit"}">${x.inc?"+":"−"}${fmt(x.amt)}</td><td class="acts"><button class="ghost" onclick="editRec('${x.inc?"inc":"exp"}','${x.id}')" title="Tahrirlash">✏️</button><button class="x" onclick="askDel('${x.inc?"inc":"exp"}','${x.id}')" title="O'chirish">✕</button></td></tr>`).join("")
-    : `<tr><td class="mut">Bu oyda hali yozuv yo'q</td></tr>`;  renderBills(); if (SCHED) renderSched();
+  $("list").innerHTML = recTable([...cur.map(asExp), ...curInc.map(asInc)].sort(newest), "Bu oyda hali yozuv yo'q");
+  renderSearch();
+  renderBills(); if (SCHED) renderSched();
   renderDebts(); renderBal();
   $("payDot").hidden = $("billWarn").style.display === "none" && $("debtWarn").style.display === "none";
   renderGoals();
