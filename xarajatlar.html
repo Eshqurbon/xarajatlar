@@ -121,6 +121,7 @@
   /* Tezkor xarajat: "＋" tugmasi va pastdan chiqadigan oyna */
   #fab{position:fixed;right:18px;bottom:22px;z-index:60;width:58px;height:58px;border-radius:50%;font-size:30px;line-height:1;padding:0;
     box-shadow:0 4px 14px rgba(47,111,237,.45)}
+  body{padding-bottom:90px}
   #qa{position:fixed;inset:0;z-index:70;background:rgba(20,25,35,.38);display:flex;align-items:center;justify-content:center}
   #qa[hidden]{display:none}
   #qa .sheet{background:#fff;border-radius:16px;padding:16px;width:min(440px,100%);display:flex;flex-direction:column;gap:10px;max-height:90vh;overflow:auto}
@@ -138,7 +139,7 @@
   /* Telefon: pastki menyu — bir vaqtda bitta bo'lim guruhi ko'rinadi */
   #tabbar{display:none}
   @media (max-width:760px){
-    body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+    body{padding-bottom:calc(140px + env(safe-area-inset-bottom))}   /* pastki menyu va ＋ tugmasi oxirgi qatorni yopmasin */
     body[data-tab="home"] main>[data-tab]:not([data-tab="home"]){display:none}
     body[data-tab="rec"] main>[data-tab]:not([data-tab="rec"]){display:none}
     body[data-tab="pay"] main>[data-tab]:not([data-tab="pay"]){display:none}
@@ -407,6 +408,11 @@ document.addEventListener("input", e=>{
   let i = 0, n = 0; while (i < nv.length && n < keep){ if (/[\d,]/.test(nv[i])) n++; i++; }   // kursor o'sha raqam yonida qoladi
   try { el.setSelectionRange(i, i); } catch(_){}
 }, true);
+// Sana va vaqt: yozuvga kiritilgan payt (soat:minut:sekund) saqlanadi; ko'rinishi — kun.oy.yil soat:minut:sekund
+const nowTime = () => new Date().toTimeString().slice(0,8);
+const dmy = d => d ? d.split("-").reverse().join(".") : "";
+const dfmt = x => dmy(x.date) + (x.time ? " " + x.time : "");
+const dtKey = x => x.date + " " + (x.time || "");          // saralash uchun
 const num = v => { const n = parseFloat(String(v ?? "").replace(/\s/g,"").replace(",",".")); return isNaN(n) ? NaN : Math.round(n*100)/100; };
 const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -460,7 +466,7 @@ $("addInc").onclick = ()=>{
   if (!(amt>0)) return alert("Summani kiriting.");
   const fields = {date:$("iDate").value||today, amt, src:$("iSrc").value.trim()||"Boshqa", card:$("iCard").value, note:$("iNote").value.trim()};
   if (EDIT.inc) updateRec("inc", fields);
-  else { S.inc.push({id:uid(), ...fields}); $("iAmt").value = $("iNote").value = ""; }
+  else { S.inc.push({id:uid(), ...fields, time:nowTime()}); $("iAmt").value = $("iNote").value = ""; }
   save(); render();
 };
 window.delInc = id=>{
@@ -554,7 +560,7 @@ function quickSave(cat){
   const amt = num($("qaAmt").value);
   if (!(amt>0)){ $("qa").classList.remove("shake"); void $("qa").offsetWidth; $("qa").classList.add("shake"); $("qaAmt").focus(); return; }
   const date = $("qaDate").value || today, card = $("qaCard").value;
-  const e = {id:uid(), date, amt, cat, card, note:$("qaNote").value.trim()};
+  const e = {id:uid(), date, time:nowTime(), amt, cat, card, note:$("qaNote").value.trim()};
   S.exp.push(e); localStorage.setItem("xarajat_qcard", card);
   closeQuick(); save(); render();
   toast(`✓ ${fmt(amt)} · ${esc(cat)}`, ()=>delExp(e.id));
@@ -572,7 +578,7 @@ $("addExp").onclick = ()=>{
   const cat = $("eCat").value, date = $("eDate").value||today;
   const fields = {date, amt, cat, card:$("eCard").value, note:$("eNote").value.trim()};
   if (EDIT.exp) updateRec("exp", fields);
-  else { S.exp.push({id:uid(), ...fields}); $("eAmt").value = $("eNote").value = ""; }
+  else { S.exp.push({id:uid(), ...fields, time:nowTime()}); $("eAmt").value = $("eNote").value = ""; }
   save(); render();
   checkLimit(cat, date);
 };
@@ -643,7 +649,7 @@ function renderSched(){
     if (p){ paidSum += p.amt; paidN++; }
     const lateDays = !p && due < today ? -dayDiff(due, today) : 0;
     if (lateDays && b.fine) fineSum += b.fine*lateDays;
-    const status = p ? `<span style="color:var(--green)">✅ ${p.date.split("-").reverse().join(".")}</span>`
+    const status = p ? `<span style="color:var(--green)">✅ ${dfmt(p)}</span>`
       : lateDays ? `<span style="color:var(--red)">🔴 ${lateDays} kun kechikdi${b.fine ? ` · penya ≈ ${fmt(b.fine*lateDays)}` : ""}</span>`
       : st.k==="soon" ? `<span style="color:#b46b00">${st.t}</span>` : `<span class="mut">Kutilmoqda</span>`;
     const cur = m === today.slice(0,7);
@@ -667,7 +673,7 @@ const isInc = b => b.kind === "inc";
 const isPaid = (b, ym) => { const id = S.paid[b.id+"|"+ym]; return id && (isInc(b) ? S.inc : S.exp).find(x=>x.id===id); };
 function billStatus(b, ym){
   const p = isPaid(b, ym), inc = isInc(b);
-  if (p) return {k:"paid", t:`✅ ${inc?"Tushdi":"To'landi"} · ${p.date.slice(8)}.${p.date.slice(5,7)}`};
+  if (p) return {k:"paid", t:`✅ ${inc?"Tushdi":"To'landi"} · ${dfmt(p)}`};
   const due = dueDate(b, ym), cur = today.slice(0,7);
   if (ym < cur) return {k:"late", t: inc ? "⚪ Kiritilmagan" : `🔴 To'lanmagan${b.fine ? ` · ${-dayDiff(due, today)} kun kechikdi${fineText(b, -dayDiff(due, today))}` : ""}`};
   if (ym > cur) return {k:"future", t:`${inc?"Kutiladi":"Muddat"}: ${due.slice(8)}.${due.slice(5,7)}`};
@@ -708,10 +714,10 @@ window.payBill = id=>{
   if (!(amt>0)) return alert("Summa noto'g'ri.");
   const date = ym === today.slice(0,7) ? today : dueDate(b, ym);
   if (inc){
-    const r = {id:uid(), date, amt, src:b.cat||"Ish haqi", card:b.card, note:b.name, bill:b.id};
+    const r = {id:uid(), date, time:nowTime(), amt, src:b.cat||"Ish haqi", card:b.card, note:b.name, bill:b.id};
     S.inc.push(r); S.paid[b.id+"|"+ym] = r.id;
   } else {
-    const e = {id:uid(), date, amt, cat:b.cat, card:b.card, note:b.name+" (oylik to'lov)", bill:b.id};
+    const e = {id:uid(), date, time:nowTime(), amt, cat:b.cat, card:b.card, note:b.name+" (oylik to'lov)", bill:b.id};
     S.exp.push(e); S.paid[b.id+"|"+ym] = e.id;
   }
   save(); render();
@@ -756,7 +762,7 @@ $("addGoal").onclick = ()=>{
   if (dl && dl < today.slice(0,7)) return alert("Muddat o'tib ketgan oy bo'lmasin.");
   const g = {id:uid(), name, target, deadline:dl||"", created:today};
   S.goals.push(g);
-  if (start > 0) S.contrib.push({id:uid(), goal:g.id, date:today, amt:start, note:"Boshlang'ich summa", init:true});   // oylik hisobga kirmaydi
+  if (start > 0) S.contrib.push({id:uid(), goal:g.id, date:today, time:nowTime(), amt:start, note:"Boshlang'ich summa", init:true});   // oylik hisobga kirmaydi
   $("gName").value = $("gTarget").value = $("gDeadline").value = $("gStart").value = "";
   save(); render();
 };
@@ -767,7 +773,7 @@ window.goalMove = (id, sign)=>{
   const amt = num(v);
   if (!(amt>0)) return alert("Summa noto'g'ri.");
   if (sign<0 && amt > saved) return alert(`Jamg'armada faqat ${fmt(saved)} bor.`);
-  S.contrib.push({id:uid(), goal:id, date:today, amt:sign*amt, note:""});
+  S.contrib.push({id:uid(), goal:id, date:today, time:nowTime(), amt:sign*amt, note:""});
   save(); render();
   if (sign>0 && saved < g.target && saved+amt >= g.target) alert(`🎉 Tabriklayman! "${g.name}" maqsadiga yetdingiz!`);
 };
@@ -780,8 +786,8 @@ window.delGoal = id=>{
   save(); render();
 };
 window.goalHistory = id=>{
-  const rows = S.contrib.filter(c=>c.goal===id).sort((a,b)=>b.date.localeCompare(a.date));
-  alert(rows.length ? rows.map(c=>`${c.date}   ${c.amt>0?"+":"−"}${fmt(Math.abs(c.amt))}${c.note?"  ("+c.note+")":""}`).join("\n") : "Hali harakat yo'q.");
+  const rows = S.contrib.filter(c=>c.goal===id).sort((a,b)=>dtKey(b).localeCompare(dtKey(a)));
+  alert(rows.length ? rows.map(c=>`${dfmt(c)}   ${c.amt>0?"+":"−"}${fmt(Math.abs(c.amt))}${c.note?"  ("+c.note+")":""}`).join("\n") : "Hali harakat yo'q.");
 };
 function renderGoals(){
   const cur = today.slice(0,7);
@@ -905,23 +911,25 @@ $("csv").onchange = async e=>{
   for (const l of lines){
     const cols = l.split(/[;,\t](?=(?:[^"]*"[^"]*")*[^"]*$)/).map(c=>c.replace(/^"|"$/g,"").trim());
     const date = parseDate(cols[0]||""); if (!date) continue;
+    const tm = (cols[0]||"").match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+    const time = tm ? `${tm[1].padStart(2,"0")}:${tm[2]}:${tm[3]||"00"}` : undefined;
     const v = num(cols[1]||"");
     if (!v) continue;
-    rows.push({date, v, note:cols.slice(2).join(" ")});
+    rows.push({date, ...(time ? {time} : {}), v, note:cols.slice(2).join(" ")});
   }
   const signed = rows.some(r=>r.v<0);   // manfiy bor bo'lsa: manfiy = xarajat, musbat = daromad
   let ne = 0, ni = 0;
   for (const r of rows){
-    if (signed && r.v>0){ S.inc.push({id:uid(), date:r.date, amt:r.v, src:guessSrc(r.note), card:$("eCard").value, note:r.note}); ni++; }
-    else { S.exp.push({id:uid(), date:r.date, amt:Math.abs(r.v), cat:guessCat(r.note), card:$("eCard").value, note:r.note}); ne++; }
+    if (signed && r.v>0){ S.inc.push({id:uid(), date:r.date, ...(r.time ? {time:r.time} : {}), amt:r.v, src:guessSrc(r.note), card:$("eCard").value, note:r.note}); ni++; }
+    else { S.exp.push({id:uid(), date:r.date, ...(r.time ? {time:r.time} : {}), amt:Math.abs(r.v), cat:guessCat(r.note), card:$("eCard").value, note:r.note}); ne++; }
   }
   e.target.value = ""; save(); render();
   alert(`${ne} ta xarajat` + (ni ? ` va ${ni} ta daromad` : "") + " import qilindi.");
 };
 $("exportCsv").onclick = ()=>{
   const cardName = id => { const c=S.cards.find(c=>c.id===id); return c?`${c.name} *${c.last4}`:""; };
-  const all = [...S.exp.map(x=>({...x, t:"Xarajat", k:x.cat, s:-x.amt})), ...S.inc.map(x=>({...x, t:"Daromad", k:x.src, s:x.amt}))].sort((a,b)=>a.date.localeCompare(b.date));
-  const rows = [["Sana","Tur","Summa","Kategoriya / manba","Karta","Izoh"], ...all.map(x=>[x.date,x.t,String(x.s).replace(".",","),x.k,cardName(x.card),x.note])];
+  const all = [...S.exp.map(x=>({...x, t:"Xarajat", k:x.cat, s:-x.amt})), ...S.inc.map(x=>({...x, t:"Daromad", k:x.src, s:x.amt}))].sort((a,b)=>dtKey(a).localeCompare(dtKey(b)));
+  const rows = [["Sana","Tur","Summa","Kategoriya / manba","Karta","Izoh"], ...all.map(x=>[dfmt(x),x.t,String(x.s).replace(".",","),x.k,cardName(x.card),x.note])];
   const csv = "\uFEFF" + rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(";")).join("\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
@@ -1387,10 +1395,10 @@ function render(){
 
   $("byCat").innerHTML = catTable(cur, total);
   $("byCard").innerHTML = barTable(sumBy(cur,"card"), total, cardLabel);
-  const sorted = [...cur.map(x=>({...x, inc:false, k:x.cat})), ...curInc.map(x=>({...x, inc:true, k:x.src}))].sort((a,b)=>b.date.localeCompare(a.date));
+  const sorted = [...cur.map(x=>({...x, inc:false, k:x.cat})), ...curInc.map(x=>({...x, inc:true, k:x.src}))].sort((a,b)=>dtKey(b).localeCompare(dtKey(a)));
   $("list").innerHTML = sorted.length
     ? `<tr><th>Sana</th><th>Tur</th><th>Kategoriya / manba</th><th>Karta</th><th>Izoh</th><th class="n">Summa</th><th></th></tr>` +
-      sorted.map(x=>`<tr><td>${x.date}</td><td>${x.inc?'<span style="color:var(--green)">Daromad</span>':"Xarajat"}</td><td>${esc(x.k)}</td><td>${esc(cardLabel(x.card))}</td><td>${esc(x.note)}</td>
+      sorted.map(x=>`<tr><td style="white-space:nowrap">${dfmt(x)}</td><td>${x.inc?'<span style="color:var(--green)">Daromad</span>':"Xarajat"}</td><td>${esc(x.k)}</td><td>${esc(cardLabel(x.card))}</td><td>${esc(x.note)}</td>
         <td class="n" style="color:${x.inc?"var(--green)":"inherit"}">${x.inc?"+":"−"}${fmt(x.amt)}</td><td class="acts"><button class="ghost" onclick="editRec('${x.inc?"inc":"exp"}','${x.id}')" title="Tahrirlash">✏️</button><button class="x" onclick="askDel('${x.inc?"inc":"exp"}','${x.id}')" title="O'chirish">✕</button></td></tr>`).join("")
     : `<tr><td class="mut">Bu oyda hali yozuv yo'q</td></tr>`;  renderBills(); if (SCHED) renderSched();
   $("payDot").hidden = $("billWarn").style.display === "none";
