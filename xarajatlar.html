@@ -9,8 +9,31 @@
 <meta name="apple-mobile-web-app-title" content="Xarajatlar">
 <title>Oylik xarajatlar</title>
 <script>/* PIN o'rnatilgan bo'lsa — sahifa ko'rinishidan oldin yopiladi */ if (localStorage.getItem("xarajat_pin")) document.documentElement.classList.add("locked");</script>
+<script>
+/* Ko'rinish: "auto" (qurilma sozlamasi), "light" yoki "dark". Sahifa chizilishidan oldin qo'yiladi — oq chaqnash bo'lmasin */
+const darkMq = matchMedia("(prefers-color-scheme: dark)");
+const themeMode = () => { const t = localStorage.getItem("xarajat_theme"); return t==="light" || t==="dark" ? t : "auto"; };
+function applyTheme(){
+  const m = themeMode(), dark = m==="dark" || (m==="auto" && darkMq.matches);
+  document.documentElement.classList.toggle("dark", dark);
+  document.querySelector('meta[name="theme-color"]').content = dark ? "#1b2029" : "#ffffff";
+  document.querySelectorAll("#themeBtns button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.t===m));
+}
+applyTheme();
+if (darkMq.addEventListener) darkMq.addEventListener("change", applyTheme); else darkMq.addListener(applyTheme);
+addEventListener("storage", e=>{ if (e.key==="xarajat_theme") applyTheme(); });
+document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyTheme(); });   // fonda turganda sozlama almashgan bo'lsa
+</script>
 <style>
-  :root{--bg:#f6f7f9;--card:#fff;--ink:#1d2330;--mut:#6b7385;--line:#e3e6ec;--acc:#2f6fed;--red:#d6453d;--green:#1f9d61}
+  :root{--bg:#f6f7f9;--card:#fff;--ink:#1d2330;--mut:#6b7385;--line:#e3e6ec;--acc:#2f6fed;--red:#d6453d;--green:#1f9d61;
+    --btn:#2f6fed;--btn-g:#1f9d61;--field:#fff;--soft:#f8f9fb;--amber:#b46b00;--toast:#1d2330;--axis:#c9ced8;--band:#f1f4fa;
+    --warn:#fff8e6;--warn-b:#f1dfa8;--bad:#fdecea;--bad-b:#f3c1bc;--ok:#eef7f1;--ok-b:#bfe5cf;--blue:#eef4fd;--blue-b:#d6e3fb;
+    --c1:#257de0;--c2:#f47230;--c3:#00b894;--c4:#f2a600;--c5:#ee7fac;--c6:#008a17;--c7:#6a4ce2;--c0:#b4b9c4}
+  /* Tungi rejim: "dark" klassini <head>dagi skript qo'yadi */
+  html.dark{color-scheme:dark;--bg:#12151c;--card:#1b2029;--ink:#e6e9f0;--mut:#9aa3b5;--line:#303745;--acc:#7ba6ff;--red:#ff8078;--green:#4fc98c;
+    --btn:#2f66d6;--btn-g:#1a7f4f;--field:#232935;--soft:#222834;--amber:#f0ad4e;--toast:#39414f;--axis:#4a5365;--band:#2a3140;
+    --warn:#352d18;--warn-b:#5e4f24;--bad:#3b2224;--bad-b:#6e3a3b;--ok:#1a3127;--ok-b:#2f5b45;--blue:#22304a;--blue-b:#34486e;
+    --c1:#4a97ee;--c6:#35a848;--c7:#9580f5;--c0:#7d8596}
   *{box-sizing:border-box}
   body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
   header{padding:18px 24px;background:var(--card);border-bottom:1px solid var(--line);display:flex;gap:16px;align-items:center;flex-wrap:wrap}
@@ -20,10 +43,10 @@
   section.wide{grid-column:1/-1}
   h2{font-size:15px;margin:0 0 12px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
   label{display:block;font-size:13px;color:var(--mut);margin-bottom:3px}
-  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink)}
+  input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--field);color:var(--ink)}
   input,select{width:100%}
-  button{cursor:pointer;background:var(--acc);color:#fff;border-color:var(--acc)}
-  button.ghost{background:#fff;color:var(--ink);border-color:var(--line)}
+  button{cursor:pointer;background:var(--btn);color:#fff;border-color:var(--btn)}
+  button.ghost{background:var(--field);color:var(--ink);border-color:var(--line)}
   button.x{background:none;border:none;color:var(--red);padding:2px 6px}
   .row{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));align-items:end;margin-bottom:10px}
   .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
@@ -35,7 +58,7 @@
   td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
   .bar{height:8px;background:var(--acc);border-radius:4px;margin-top:3px}
   .mut{color:var(--mut);font-size:13px}
-  .note{background:#fff8e6;border:1px solid #f1dfa8;border-radius:8px;padding:8px 10px;font-size:13px;margin-top:8px}
+  .note{background:var(--warn);border:1px solid var(--warn-b);border-radius:8px;padding:8px 10px;font-size:13px;margin-top:8px}
   .chip{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:20px;padding:3px 4px 3px 10px;margin:0 6px 6px 0}
   main>*{min-width:0}   /* keng jadval yoki grafik ustunni kengaytirib yubormasin */
   @media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}}
@@ -54,7 +77,7 @@
   .goal .fill{height:100%;background:var(--acc);border-radius:5px}
   .goal .btns{display:flex;gap:6px;margin-top:4px}
   .goal .btns button{padding:6px 10px}
-  .goal.done{border-color:#bfe5cf;background:#f3fbf6}
+  .goal.done{border-color:var(--ok-b);background:var(--ok)}
   .goal.done .fill{background:var(--green)}
   @media(max-width:600px){
     #billWarn,#debtWarn,#netWarn{margin:10px 10px 0!important;flex-wrap:wrap}
@@ -100,7 +123,8 @@
     #backupWarn{margin:10px 10px 0!important;flex-wrap:wrap}
   }
   /* Oylar grafigi */
-  #chartSec{--s-inc:#257de0;--s-exp:#f47230;--grid:#eceef2}
+  #chartSec{--s-inc:var(--c1);--s-exp:var(--c2);--grid:#eceef2}
+  html.dark #chartSec,html.dark #ccSec{--grid:#2b3240}
   .legend{display:flex;gap:14px;font-size:13px;color:var(--mut);align-items:center}
   .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
   #chart svg text{font-size:12px;fill:var(--mut);font-variant-numeric:tabular-nums}
@@ -110,7 +134,7 @@
   #cchart svg text{font-size:12px;fill:var(--mut);font-variant-numeric:tabular-nums}
   #ccSec{--grid:#eceef2}
   #ccLegend{flex-wrap:wrap;gap:6px 14px;margin-bottom:8px}
-  #chTip,#ccTip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.08);padding:8px 10px;font-size:13px;display:none;min-width:190px;z-index:2}
+  #chTip,#ccTip{position:absolute;pointer-events:none;background:var(--field);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.08);padding:8px 10px;font-size:13px;display:none;min-width:190px;z-index:2}
   #chTip .r,#ccTip .r{display:flex;justify-content:space-between;gap:14px;font-variant-numeric:tabular-nums}
   @media (max-width:600px){
     /* To'lov jadvali telefonda: 1-qator № · sana · summa, 2-qator holat · qoldiq */
@@ -124,7 +148,7 @@
   }
   /* To'lovlar xulosasi */
   .bs-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:6px 0 14px}
-  .bs-t{background:#f8f9fb;border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+  .bs-t{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
   .bs-l{font-size:13px;color:var(--mut)}
   .bs-v{font-size:19px;font-weight:700;margin:2px 0;line-height:1.25;overflow-wrap:anywhere}
   .bs-s{font-size:12.5px;color:var(--mut)}
@@ -138,15 +162,15 @@
   @media(max-width:600px){ .bs-tiles{grid-template-columns:1fr 1fr;gap:8px} .bs-v{font-size:16px} .bs-t{padding:8px 10px} .bs-t:last-child:nth-child(odd){grid-column:1/-1} }
   /* Tezkor shablonlar */
   .tpls{display:flex;flex-wrap:wrap;gap:8px}
-  .tpls button{background:#fff8e6;border-color:#f1dfa8;color:var(--ink);padding:9px 12px;font-size:14px;max-width:100%;text-align:left;overflow-wrap:anywhere}
-  .tpls button:active{background:#f1dfa8}
+  .tpls button{background:var(--warn);border-color:var(--warn-b);color:var(--ink);padding:9px 12px;font-size:14px;max-width:100%;text-align:left;overflow-wrap:anywhere}
+  .tpls button:active{background:var(--warn-b)}
   .tpls b{font-variant-numeric:tabular-nums;white-space:nowrap}
   .tpl-r{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:6px 0}
   .tpl-r>span{flex:1;min-width:0;overflow-wrap:anywhere}
   #tplSec [hidden]{display:none}
   /* Oy oxiri prognozi */
-  #fcMsg{border-radius:8px;padding:8px 10px;font-size:14px;margin-bottom:10px;background:#eef7f1;border:1px solid #bfe5cf}
-  #fcMsg.bad{background:#fdecea;border-color:#f3c1bc}
+  #fcMsg{border-radius:8px;padding:8px 10px;font-size:14px;margin-bottom:10px;background:var(--ok);border:1px solid var(--ok-b)}
+  #fcMsg.bad{background:var(--bad);border-color:var(--bad-b)}
   #fcSec .bs-tiles{margin-bottom:8px}
   #fcSec summary{cursor:pointer}
   .fc-r{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px solid var(--line);font-size:14px}
@@ -166,13 +190,13 @@
   .mv>span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
   #ask{position:fixed;inset:0;z-index:75;background:rgba(20,25,35,.38);display:flex;align-items:center;justify-content:center;padding:12px}
   #ask[hidden],#ask [hidden]{display:none}
-  #ask .sheet{background:#fff;border-radius:16px;padding:16px;width:min(440px,100%);display:flex;flex-direction:column;gap:10px;max-height:90vh;overflow:auto}
+  #ask .sheet{background:var(--field);border-radius:16px;padding:16px;width:min(440px,100%);display:flex;flex-direction:column;gap:10px;max-height:90vh;overflow:auto}
   #akAmt{font-size:24px;font-weight:600;text-align:center}
   #akErr{color:var(--red);font-size:14px}
   /* Qarz oldi-berdi */
   .debt-form>div:last-child{display:flex;gap:8px}
   .loan .btns{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-  .loan.late{border-color:#f3c1bc}
+  .loan.late{border-color:var(--bad-b)}
   .loan details summary{cursor:pointer}
   .loan .pay{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;font-variant-numeric:tabular-nums}
   .loan b,.loan .mut{overflow-wrap:anywhere}
@@ -189,8 +213,8 @@
   #lock .lk.shake .dots{animation:shk .3s}
   #lock .lerr{color:var(--red);min-height:20px;font-size:14px}
   #lock .pad{display:grid;grid-template-columns:repeat(3,74px);gap:14px 22px;margin-top:4px}
-  #lock .pad button{width:74px;height:74px;border-radius:50%;font-size:28px;background:#fff;color:var(--ink);border:1px solid var(--line);padding:0}
-  #lock .pad button:active{background:#eef4fd}
+  #lock .pad button{width:74px;height:74px;border-radius:50%;font-size:28px;background:var(--field);color:var(--ink);border:1px solid var(--line);padding:0}
+  #lock .pad button:active{background:var(--blue)}
   #lock .pad .nil{visibility:hidden}
   #lock .lfoot{display:flex;flex-direction:column;gap:2px;margin-top:8px}
   button.link{background:none;border:none;color:var(--acc);padding:6px;font-size:14px}
@@ -201,14 +225,14 @@
   body{padding-bottom:90px}
   #qa{position:fixed;inset:0;z-index:70;background:rgba(20,25,35,.38);display:flex;align-items:center;justify-content:center}
   #qa[hidden]{display:none}
-  #qa .sheet{background:#fff;border-radius:16px;padding:16px;width:min(440px,100%);display:flex;flex-direction:column;gap:10px;max-height:90vh;overflow:auto}
+  #qa .sheet{background:var(--field);border-radius:16px;padding:16px;width:min(440px,100%);display:flex;flex-direction:column;gap:10px;max-height:90vh;overflow:auto}
   #qaAmt{font-size:26px;font-weight:600;padding:10px 12px;text-align:center}
   #qaCats{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
-  #qaCats button{background:#eef4fd;color:var(--ink);border-color:#d6e3fb;padding:11px 6px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #qaCats button:active{background:var(--acc);color:#fff}
+  #qaCats button{background:var(--blue);color:var(--ink);border-color:var(--blue-b);padding:11px 6px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #qaCats button:active{background:var(--btn);color:#fff}
   #qa.shake #qaAmt{border-color:var(--red);animation:shk .3s}
   @keyframes shk{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
-  #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;z-index:80;background:#1d2330;color:#fff;border-radius:10px;padding:10px 14px;
+  #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;z-index:80;background:var(--toast);color:#fff;border-radius:10px;padding:10px 14px;
     display:flex;gap:12px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.25);max-width:calc(100% - 24px);font-size:14px}
   #toast[hidden]{display:none}
   #toast button{background:none;border:none;color:#9cc0ff;padding:2px 4px;font-weight:600;white-space:nowrap}
@@ -225,18 +249,22 @@
     body[data-tab="set"] main>[data-tab]:not([data-tab="set"]){display:none}
     body:not([data-tab="home"]) header>div:nth-of-type(2){display:none}          /* byudjet — faqat Asosiy da */
     body:not([data-tab="set"]) header>div:last-of-type{display:none!important}             /* zaxira tugmalari — Sozlama da */
-    #tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:50;background:#fff;border-top:1px solid var(--line);
+    #tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--field);border-top:1px solid var(--line);
       padding:4px 2px calc(4px + env(safe-area-inset-bottom));box-shadow:0 -2px 10px rgba(0,0,0,.05)}
     #tabbar button{flex:1;min-width:0;background:none;border:none;color:var(--mut);font-size:11px;padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:1px;position:relative;border-radius:8px}
     #tabbar button span{font-size:20px;line-height:1.1;filter:grayscale(1);opacity:.7}
-    #tabbar button.on{color:var(--acc);font-weight:600;background:#eef4fd}
+    #tabbar button.on{color:var(--acc);font-weight:600;background:var(--blue)}
     #tabbar button.on span{filter:none;opacity:1}
     #fab{bottom:calc(76px + env(safe-area-inset-bottom));right:14px}
     #toast{bottom:calc(80px + env(safe-area-inset-bottom));left:12px;right:84px;transform:none;justify-content:space-between;max-width:none}
     #qa{align-items:flex-end}
     #qa .sheet{border-radius:16px 16px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
-    #payDot{position:absolute;top:2px;right:calc(50% - 18px);width:9px;height:9px;border-radius:50%;background:var(--red);border:2px solid #fff}
+    #payDot{position:absolute;top:2px;right:calc(50% - 18px);width:9px;height:9px;border-radius:50%;background:var(--red);border:2px solid var(--field)}
   }
+  /* Ko'rinish tanlovi */
+  #themeBtns{display:flex;gap:8px;flex-wrap:wrap}
+  #themeBtns button{flex:1 1 90px;background:var(--field);color:var(--ink);border-color:var(--line)}
+  #themeBtns button[aria-pressed="true"]{background:var(--btn);color:#fff;border-color:var(--btn)}
 </style>
 </head>
 <body>
@@ -267,9 +295,9 @@
   </div>
 </header>
 
-<div id="netWarn" class="note" role="status" style="display:none;max-width:1060px;margin:16px auto 0;align-items:center;gap:10px;background:#eef4fd;border-color:#d6e3fb"></div>
+<div id="netWarn" class="note" role="status" style="display:none;max-width:1060px;margin:16px auto 0;align-items:center;gap:10px;background:var(--blue);border-color:var(--blue-b)"></div>
 <div id="backupWarn" class="note" style="display:none;max-width:1060px;margin:16px auto 0;display:none;align-items:center;gap:10px"></div>
-<div id="billWarn" class="note" style="display:none;max-width:1060px;margin:16px auto 0;align-items:center;gap:10px;background:#fdecea;border-color:#f3c1bc"></div>
+<div id="billWarn" class="note" style="display:none;max-width:1060px;margin:16px auto 0;align-items:center;gap:10px;background:var(--bad);border-color:var(--bad-b)"></div>
 <div id="debtWarn" class="note" style="display:none;max-width:1060px;margin:16px auto 0;align-items:center;gap:10px"></div>
 
 <main>
@@ -437,7 +465,7 @@
     <div class="row">
       <div style="grid-column:1/-1"><label for="iNote">Izoh</label><input id="iNote" placeholder="masalan dekabr oyligi"></div>
     </div>
-    <button id="addInc" style="background:var(--green);border-color:var(--green)">Saqlash</button> <button class="ghost" id="cancelInc" hidden>Bekor qilish</button>
+    <button id="addInc" style="background:var(--btn-g);border-color:var(--btn-g)">Saqlash</button> <button class="ghost" id="cancelInc" hidden>Bekor qilish</button>
     <h2 style="margin-top:16px">Shu oy manbalar bo'yicha</h2>
     <table id="bySrc"></table>
   </section>
@@ -498,6 +526,14 @@
     <div id="tplList"></div>
     <div id="tplSug"></div>
     <div class="mut" style="margin-top:8px">Shablonlar Asosiy sahifaning tepasida va ＋ oynasida chiqadi. Bossangiz, xarajat bugungi sana bilan darhol yoziladi; adashib bossangiz, pastdagi "Bekor"ni bosing.</div>
+  </section>
+
+  <section class="wide" id="themeSec" data-tab="set">
+    <h2>🌙 Ko'rinish</h2>
+    <div id="themeBtns" role="group" aria-label="Ko'rinish">
+      <button data-t="auto">📱 Avtomatik</button><button data-t="light">☀️ Kunduzgi</button><button data-t="dark">🌙 Tungi</button>
+    </div>
+    <div class="mut" style="margin-top:8px">"Avtomatik" — telefon yoki kompyuter sozlamasiga qarab o'zi almashadi. Tanlov faqat shu qurilmada saqlanadi.</div>
   </section>
 
   <section class="wide" id="pinSec" data-tab="set">
@@ -919,9 +955,9 @@ function renderSched(){
     if (lateDays && b.fine) fineSum += b.fine*lateDays;
     const status = p ? `<span style="color:var(--green)">✅ ${dfmt(p)}</span>`
       : lateDays ? `<span style="color:var(--red)">🔴 ${lateDays} kun kechikdi${b.fine ? ` · penya ≈ ${fmt(b.fine*lateDays)}` : ""}</span>`
-      : st.k==="soon" ? `<span style="color:#b46b00">${st.t}</span>` : `<span class="mut">Kutilmoqda</span>`;
+      : st.k==="soon" ? `<span style="color:var(--amber)">${st.t}</span>` : `<span class="mut">Kutilmoqda</span>`;
     const cur = m === today.slice(0,7);
-    return `<tr${cur ? ' style="background:#eef4fd"' : ""}><td class="mut">${i+1}</td><td style="white-space:nowrap">${due.split("-").reverse().join(".")}</td>
+    return `<tr${cur ? ' style="background:var(--blue)"' : ""}><td class="mut">${i+1}</td><td style="white-space:nowrap">${due.split("-").reverse().join(".")}</td>
       <td class="n" style="white-space:nowrap">${fmt(amt)}${!p ? ` <button class="ghost" style="padding:0 4px" onclick="editPlan('${b.id}','${m}')" title="Rejadagi summani o'zgartirish">✏️</button>` : ""}${b.plan && b.plan[m] != null && !p ? '<div class="mut" style="font-size:12px">bank jadvali</div>' : ""}</td>
       <td style="white-space:nowrap">${status}</td><td class="n mut" style="white-space:nowrap">${fmt(left)}</td></tr>`;
   });
@@ -1086,7 +1122,7 @@ function renderGoals(){
       ${done ? "" : `<div class="mut">Qoldi: ${fmt(left)}</div>`}
       <div class="mut" style="color:var(--ink)">${plan}</div>
       <div class="btns">
-        <button onclick="goalMove('${g.id}',1)" style="background:var(--green);border-color:var(--green)">+ Qo'yish</button>
+        <button onclick="goalMove('${g.id}',1)" style="background:var(--btn-g);border-color:var(--btn-g)">+ Qo'yish</button>
         <button class="ghost" onclick="goalMove('${g.id}',-1)">− Yechish</button>
         <button class="ghost" onclick="goalHistory('${g.id}')" title="Harakatlar tarixi">📜</button>
         <button class="x" onclick="delGoal('${g.id}')" title="O'chirish" style="margin-left:auto">✕</button>
@@ -1271,10 +1307,10 @@ function renderDebts(){
       <div class="loan-h"><b>${esc(d.name)}</b><b style="color:${!left ? "var(--mut)" : isIn ? "var(--red)" : "var(--green)"}">${left ? fmt(left) : "✅ Yopildi"}</b></div>
       ${paid && left ? `<div class="loan-bar"><i style="width:${(paid/d.amt*100).toFixed(1)}%"></i></div>` : ""}
       <div class="mut">${isIn ? "Oldim" : "Berdim"}: ${fmt(d.amt)} · ${dmy(d.date)}${paid && left ? ` · qaytarildi ${fmt(paid)}` : ""}</div>
-      ${d.due && left ? `<div class="mut">Muddat: ${dmy(d.due)} · <span style="${late ? "color:var(--red)" : dayDiff(d.due, today) <= 3 ? "color:#b46b00" : ""}">${debtDueText(d)}</span></div>` : ""}
+      ${d.due && left ? `<div class="mut">Muddat: ${dmy(d.due)} · <span style="${late ? "color:var(--red)" : dayDiff(d.due, today) <= 3 ? "color:var(--amber)" : ""}">${debtDueText(d)}</span></div>` : ""}
       ${d.note ? `<div class="mut">${esc(d.note)}</div>` : ""}
       ${pays.length ? `<details><summary class="mut">Qaytarishlar (${pays.length})</summary>${pays.map(p=>`<div class="pay"><span class="mut">${dfmt(p)}</span><span>${fmt(p.amt)}<button class="x" onclick="delDebtPay('${p.id}')" title="O'chirish">✕</button></span></div>`).join("")}</details>` : ""}
-      <div class="btns">${left ? `<button onclick="payDebt('${d.id}')" style="background:var(--green);border-color:var(--green)">${isIn ? "Qaytardim" : "Qaytardi"}</button>` : ""}
+      <div class="btns">${left ? `<button onclick="payDebt('${d.id}')" style="background:var(--btn-g);border-color:var(--btn-g)">${isIn ? "Qaytardim" : "Qaytardi"}</button>` : ""}
         <button class="ghost" onclick="editDebt('${d.id}')" title="Tahrirlash">✏️</button>
         <button class="x" onclick="delDebt('${d.id}')" title="O'chirish" style="margin-left:auto">✕</button></div></div>`; };
   const group = (dir, title)=>{ const l = open.filter(d=>d.dir===dir).sort(order);
@@ -1364,12 +1400,12 @@ function renderBills(){
     const cardLabel = id => { const c=S.cards.find(c=>c.id===id); return c?`•••• ${c.last4}`:"naqd"; };
     $("bills").innerHTML = `<tr><th>Nomi</th><th class="n">Summa / holat</th><th></th></tr>` + list.map(b=>{
       const st = billStatus(b, ym), paid = st.k==="paid", inc = isInc(b);
-      const col = st.k==="late" ? (inc ? "#b46b00" : "var(--red)") : st.k==="soon" ? "#b46b00" : paid ? "var(--green)" : "var(--mut)";
+      const col = st.k==="late" ? (inc ? "var(--amber)" : "var(--red)") : st.k==="soon" ? "var(--amber)" : paid ? "var(--green)" : "var(--mut)";
       return `<tr><td><b>${inc?"💰 ":""}${esc(b.name)}</b><div class="mut">har oy ${b.day}-kuni${b.count ? ` · ${payNo(b,ym)}-to'lov (${b.from.slice(5)}.${b.from.slice(0,4)} – ${billEnd(b).slice(5)}.${billEnd(b).slice(0,4)})` : ""} · ${esc(b.cat)} · ${cardLabel(b.card)}${b.fine ? ` · <span style="color:var(--red)">penya ${fmt(b.fine)}/kun</span>` : ""}</div>${b.total ? (()=>{ const pd = billPaidSum(b), lf = billLeft(b), pc = Math.min(100, pd/b.total*100);
           return `<div style="margin-top:4px;font-size:13px">${lf>0 ? `Qoldi: <b>${fmt(lf)}</b>` : `<b style="color:var(--green)">✅ To'liq to'landi</b>`} <span class="mut">· to'landi ${fmt(pd)} / ${fmt(b.total)}</span></div>
           <div style="background:var(--line);border-radius:4px;margin-top:3px;height:6px;max-width:320px"><div style="height:6px;border-radius:4px;width:${pc.toFixed(1)}%;background:var(--green)"></div></div>`; })() : ""}</td>
         <td class="n" style="white-space:nowrap;${inc?"color:var(--green)":""}">${inc?"+":""}${fmt(paid ? isPaid(b,ym).amt : planAmt(b,ym))}<div style="font-size:13px;color:${col}">${st.t}</div></td>
-        <td style="white-space:nowrap;text-align:right">${paid ? `<button class="ghost" onclick="unpayBill('${b.id}')" title="Belgini bekor qilish">↩️</button>` : inc ? `<button onclick="payBill('${b.id}')">Tushdi</button>` : `<button onclick="payBill('${b.id}')" style="background:var(--green);border-color:var(--green)">To'landi</button>`}
+        <td style="white-space:nowrap;text-align:right">${paid ? `<button class="ghost" onclick="unpayBill('${b.id}')" title="Belgini bekor qilish">↩️</button>` : inc ? `<button onclick="payBill('${b.id}')">Tushdi</button>` : `<button onclick="payBill('${b.id}')" style="background:var(--btn-g);border-color:var(--btn-g)">To'landi</button>`}
           ${b.count && !inc ? `<button class="ghost" onclick="openSched('${b.id}')" title="To'lov jadvali">📋</button>` : ""}
           ${inc ? "" : `<button class="ghost" onclick="setBillTotal('${b.id}')" title="Umumiy summa (qarz) — qancha qolganini ko'rish uchun">🧾</button>`}
           <button class="ghost" onclick="window.open(calLink(S.bills.find(x=>x.id==='${b.id}')),'_blank','noopener')" title="Google Kalendarga eslatma qo'shish">📅</button>
@@ -1392,8 +1428,8 @@ function renderBills(){
   const nm = arr => arr.map(b=>`<b>${esc(b.name)}</b> (${billStatus(b,cur).t.replace(/^\S+ /,"")}, ${fmt(b.amt)})`).join(", ");
   el.style.display = "flex";
   const bad = late.length || soon.length || pastLate.length;
-  el.style.background = bad ? "#fdecea" : "#eef7f1";
-  el.style.borderColor = bad ? "#f3c1bc" : "#bfe5cf";
+  el.style.background = bad ? "var(--bad)" : "var(--ok)";
+  el.style.borderColor = bad ? "var(--bad-b)" : "var(--ok-b)";
   const fineWarn = soon.filter(b=>b.fine).length ? ` Kechiksa kuniga penya: ${soon.filter(b=>b.fine).map(b=>`${esc(b.name)} — ${fmt(b.fine)}`).join(", ")}.` : "";
   el.innerHTML = `<span style="flex:1">${pastLate.length ? `🔴 O'tgan oylardan to'lanmagan: ${pastLate.map(({b,m})=>`<b>${esc(b.name)}</b> (${m.slice(5)}.${m.slice(0,4)}, ${billStatus(b,m).t.replace(/^\S+ /,"")})`).join(", ")}. ` : ""}${late.length ? `⏰ Muddati o'tgan: ${nm(late)}. ` : ""}${soon.length ? `⏰ Yaqinlashayotgan: ${nm(soon)}.${fineWarn} ` : ""}${incDue.length ? `💰 Daromad: ${nm(incDue)} — tushgan bo'lsa, "Tushdi" ni bosing.` : ""}</span><button id="billGo">Ko'rish</button>`;
   $("billGo").onclick = ()=>{ $("month").value = pastLate.length ? pastLate[0].m : cur; render(); reveal($("billSec")); $("billSec").scrollIntoView({behavior:"smooth"}); };
@@ -1746,11 +1782,11 @@ function renderChart(){
   const step = Math.ceil(n / Math.max(1, Math.floor(pw/48)));   // tor ekranda oy nomlarini siyraklashtirish
   let s = `<svg width="${W}" height="${H}" style="display:block" role="img" aria-label="Oylar bo'yicha daromad va xarajat">`;
   for (let i=0;i<=4;i++){ const v = max*i/4, y = yv(v);
-    s += `<line x1="${ml}" x2="${W-mr}" y1="${y}" y2="${y}" stroke="${i?"var(--grid)":"#c9ced8"}"/><text x="${ml-8}" y="${y+4}" text-anchor="end">${i?shortFmt(v):"0"}</text>`; }
+    s += `<line x1="${ml}" x2="${W-mr}" y1="${y}" y2="${y}" stroke="${i?"var(--grid)":"var(--axis)"}"/><text x="${ml-8}" y="${y+4}" text-anchor="end">${i?shortFmt(v):"0"}</text>`; }
   const sel = $("month").value;
   data.forEach((d,i)=>{
     const cx = ml + gw*i + gw/2;
-    s += `<rect class="band" data-i="${i}" x="${ml+gw*i+1}" y="${mt}" width="${gw-2}" height="${ph}" fill="#f1f4fa" opacity="0"/>`;
+    s += `<rect class="band" data-i="${i}" x="${ml+gw*i+1}" y="${mt}" width="${gw-2}" height="${ph}" fill="var(--band)" opacity="0"/>`;
     s += `<path d="${barPath(cx-1-bw, yv(d.inc), bw, mt+ph-yv(d.inc))}" fill="var(--s-inc)"/>`;
     s += `<path d="${barPath(cx+1, yv(d.exp), bw, mt+ph-yv(d.exp))}" fill="var(--s-exp)"/>`;
     const showLbl = (n-1-i) % step === 0;
@@ -1780,7 +1816,7 @@ function renderChart(){
   });
 }
 // ===== Kategoriyalar bo'yicha oylik grafik =====
-const CAT_COLORS = ["#257de0","#f47230","#00b894","#f2a600","#ee7fac","#008a17","#6a4ce2"], REST = "Qolganlari", REST_COLOR = "#b4b9c4";
+const CAT_COLORS = ["var(--c1)","var(--c2)","var(--c3)","var(--c4)","var(--c5)","var(--c6)","var(--c7)"], REST = "Qolganlari", REST_COLOR = "var(--c0)";
 let ccTable = false;
 function renderCatChart(){
   // Rang kategoriyaga barcha vaqt bo'yicha bog'lanadi — davr o'zgarsa ranglar o'zgarmaydi
@@ -1828,10 +1864,10 @@ function renderCatChart(){
   const sel = $("month").value;
   let s = `<svg width="${W}" height="${H}" style="display:block" role="img" aria-label="Kategoriyalar bo'yicha oylik xarajat">`;
   for (let i=0;i<=4;i++){ const v = max*i/4, y = yv(v);
-    s += `<line x1="${ml}" x2="${W-mr}" y1="${y}" y2="${y}" stroke="${i?"var(--grid)":"#c9ced8"}"/><text x="${ml-8}" y="${y+4}" text-anchor="end">${i?shortFmt(v):"0"}</text>`; }
+    s += `<line x1="${ml}" x2="${W-mr}" y1="${y}" y2="${y}" stroke="${i?"var(--grid)":"var(--axis)"}"/><text x="${ml-8}" y="${y+4}" text-anchor="end">${i?shortFmt(v):"0"}</text>`; }
   data.forEach((d,i)=>{
     const cx = ml + gw*i + gw/2, x = cx - bw/2;
-    s += `<rect class="band" data-i="${i}" x="${ml+gw*i+1}" y="${mt}" width="${gw-2}" height="${ph}" fill="#f1f4fa" opacity="0"/>`;
+    s += `<rect class="band" data-i="${i}" x="${ml+gw*i+1}" y="${mt}" width="${gw-2}" height="${ph}" fill="var(--band)" opacity="0"/>`;
     const segs = used.filter(sr=>d.v[sr]>0);
     let acc = 0;
     segs.forEach((sr,j)=>{
@@ -1960,6 +1996,10 @@ function printReport(){
   setTimeout(()=>{ try { f.contentWindow.focus(); f.contentWindow.print(); } catch(_){ alert("Chop etish oynasi ochilmadi. Brauzer menyusidan Chop etish / Share → Print ni tanlang."); } setTimeout(()=>document.title = old, 1000); }, 300);
 }
 $("pdfBtn").onclick = printReport;
+
+// ===== Ko'rinish (kunduzgi / tungi) =====
+document.querySelectorAll("#themeBtns button").forEach(b=>b.onclick = ()=>{ localStorage.setItem("xarajat_theme", b.dataset.t); applyTheme(); });
+applyTheme();
 
 // ===== Oy oxiri prognozi (faqat joriy oy) =====
 function forecast(){
