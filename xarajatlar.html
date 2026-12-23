@@ -196,6 +196,9 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
   /* Qarz oldi-berdi */
   .debt-form>div:last-child{display:flex;gap:8px}
   .loan .btns{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .debt-form [hidden],.rate[hidden]{display:none}
+  .rate{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap;font-size:14px;margin-bottom:8px}
+  .rate button{padding:4px 10px;font-size:13px}
   .loan.late{border-color:var(--bad-b)}
   .loan details summary{cursor:pointer}
   .loan .pay{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;font-variant-numeric:tabular-nums}
@@ -358,13 +361,16 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
     <div class="row debt-form">
       <div><label for="dbDir">Turi</label><select id="dbDir"><option value="out">Qarz berdim</option><option value="in">Qarz oldim</option></select></div>
       <div><label for="dbName" id="dbNameLbl">Kimga</label><input id="dbName" placeholder="masalan Akmal"></div>
-      <div><label for="dbAmt">Summa (so'm)</label><input type="text" id="dbAmt" inputmode="decimal" autocomplete="off" class="money"></div>
+      <div><label for="dbCur">Valyuta</label><select id="dbCur"><option value="">So'm</option><option value="usd">Dollar ($)</option></select></div>
+      <div><label for="dbAmt" id="dbAmtLbl">Summa (so'm)</label><input type="text" id="dbAmt" inputmode="decimal" autocomplete="off" class="money"></div>
       <div><label for="dbCard" id="dbCardLbl">Qaysi kartadan</label><select id="dbCard"></select></div>
+      <div id="dbSomBox" hidden><label for="dbSom" id="dbSomLbl"></label><input type="text" id="dbSom" inputmode="decimal" autocomplete="off" class="money"></div>
       <div><label for="dbDate">Sana</label><input type="date" id="dbDate"></div>
       <div><label for="dbDue">Qaytarish muddati (ixtiyoriy)</label><input type="date" id="dbDue"></div>
       <div><label for="dbNote">Izoh (ixtiyoriy)</label><input id="dbNote"></div>
       <div><button id="addDebt">Qo'shish</button><button class="ghost" id="cancelDebt" hidden>Bekor qilish</button></div>
     </div>
+    <div id="dbRate" class="rate" hidden></div>
     <div id="debts"></div>
     <div class="mut" style="margin-top:8px">Qarz daromad yoki xarajat hisoblanmaydi, shuning uchun balansni o'zgartirmaydi. Bank krediti kabi har oy to'lanadigan qarzni yuqoridagi "Oylik to'lovlar"ga qo'shing.</div>
   </section>
@@ -373,11 +379,13 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
     <h2>🎯 Jamg'arma maqsadlari</h2>
     <div class="row">
       <div><label for="gName">Maqsad</label><input id="gName" placeholder="masalan Mashina, Ta'til, Zaxira fond"></div>
-      <div><label for="gTarget">Kerakli summa (so'm)</label><input type="text" id="gTarget" inputmode="decimal" autocomplete="off" class="money"></div>
+      <div><label for="gCur">Valyuta</label><select id="gCur"><option value="">So'm</option><option value="usd">Dollar ($)</option></select></div>
+      <div><label for="gTarget" id="gTargetLbl">Kerakli summa (so'm)</label><input type="text" id="gTarget" inputmode="decimal" autocomplete="off" class="money"></div>
       <div><label for="gDeadline">Muddat (ixtiyoriy)</label><input type="month" id="gDeadline"></div>
       <div><label for="gStart">Hozir bor summa (ixtiyoriy)</label><input type="text" id="gStart" inputmode="decimal" autocomplete="off" class="money" placeholder="0"></div>
       <div><button id="addGoal">Qo'shish</button></div>
     </div>
+    <div id="gRate" class="rate" hidden></div>
     <div id="goalSum" class="mut" style="margin-bottom:8px"></div>
     <div id="goals"></div>
     <div class="mut" style="margin-top:8px">Jamg'armaga qo'yilgan pul xarajat hisoblanmaydi — u balans ostida "jamg'armaga o'tkazildi" bo'lib ko'rinadi.</div>
@@ -586,6 +594,7 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
     <input type="text" id="akAmt" class="money" inputmode="decimal" autocomplete="off" placeholder="Summa, so'm" aria-label="Summa">
     <div id="akFromBox"><label for="akFrom" id="akFromLbl"></label><select id="akFrom"></select></div>
     <div id="akToBox"><label for="akTo" id="akToLbl"></label><select id="akTo"></select></div>
+    <div id="akSomBox"><label for="akSom" id="akSomLbl"></label><input type="text" id="akSom" class="money" inputmode="decimal" autocomplete="off"></div>
     <div id="akFeeBox"><label for="akFee">Bank komissiyasi (ixtiyoriy)</label><input type="text" id="akFee" class="money" inputmode="decimal" autocomplete="off" placeholder="0"></div>
     <div id="akErr" role="alert"></div>
     <button id="akOk">Saqlash</button>
@@ -1056,37 +1065,75 @@ function calLink(b){
     details: isInc(b) ? "Daromad tushadigan kun — vositada \"Tushdi\" ni bosing (Xarajatlar vositasi)" : `Oylik to'lov eslatmasi (Xarajatlar vositasi)${b.fine ? `. Kechiksa kuniga ${fmt(b.fine)} penya!` : ""}`});
   return "https://calendar.google.com/calendar/render?" + p.toString();
 }
+// ===== Dollar =====
+// Qarz va maqsadda cur:"usd" bo'lsa, amt dollarda. Harakat yozuvlarida (debts, debtPays, contrib) som — kartadan/naqddan amalda o'tgan so'm;
+// card:"-" — dollarning o'zi berilgan/olingan, so'm qoldig'iga tegmaydi (som = 0). usd: {rate, date, u} — foydalanuvchi kiritgan kurs
+const usdRate = () => (S.usd && S.usd.rate) || 0;
+const r2 = v => Math.round(v*100)/100;
+const fmtC = (v, cur) => cur === "usd" ? fmt(v).replace(/ so'm$/, " $") : fmt(v);
+const toSom = (v, cur) => cur === "usd" ? r2(v*usdRate()) : v;
+const approx = (v, cur) => cur === "usd" && usdRate() && v ? ` <span class="mut">≈ ${fmt(Math.round(toSom(v, cur)))}</span>` : "";
+const somFlow = x => x.cur === "usd" ? (x.som||0) : x.amt;       // so'mdagi haqiqiy pul harakati
+const USD_KEEP = `<option value="-">Dollarning o'zi (so'm qoldig'i o'zgarmaydi)</option>`;
+// [[summa, valyuta], …] → "1 000 000 so'm + 200 $ (≈ 3 400 000 so'm)"
+function mixTxt(list){
+  const som = r2(list.reduce((s,[v,c])=>s + (c === "usd" ? 0 : v), 0)), usd = r2(list.reduce((s,[v,c])=>s + (c === "usd" ? v : 0), 0));
+  if (!usd) return fmt(som);
+  return (som ? `${fmt(som)} ${usd < 0 ? "−" : "+"} ${fmtC(Math.abs(usd), "usd")}` : fmtC(usd, "usd")) + (usdRate() ? ` (≈ ${fmt(Math.round(som + usd*usdRate()))})` : "");
+}
+window.setRate = async ()=>{
+  const r = await askMoney({title:"1 dollar necha so'm?", amt:usdRate(), hint:"Bank yoki ayirboshlash shoxobchasidagi bugungi kursni yozing.", check: r=>r.amt >= 100 ? "" : "Kursni so'mda kiriting, masalan 12 000."});
+  if (!r) return false;
+  S.usd = {rate:r.amt, date:today, u:Date.now()};
+  save(); render(); return true;
+};
+function renderRate(){
+  const old = S.usd ? dayDiff(today, S.usd.date) : 0;
+  const h = usdRate() ? `<span>💵 1 $ = <b>${fmt(usdRate())}</b> <span class="mut">· ${dmy(S.usd.date)}</span>${old > 30 ? ` <span style="color:var(--amber)">Kurs eskirgan bo'lishi mumkin</span>` : ""}</span><button class="ghost" onclick="setRate()">O'zgartirish</button>`
+    : `<span>💵 Dollar kursi kiritilmagan</span><button class="ghost" onclick="setRate()">Kiritish</button>`;
+  for (const [box, sel, list] of [["dbRate","dbCur",S.debts],["gRate","gCur",S.goals]]){ $(box).hidden = !($(sel).value === "usd" || list.some(x=>x.cur === "usd")); $(box).innerHTML = h; }
+}
+// So'm maydoni summa × kurs bilan o'zi to'ladi; qo'lda o'zgartirilsa — tegilmaydi
+function autoSom(amtId, somId){
+  const a = $(amtId), b = $(somId); let own = false;
+  const fill = ()=>{ if (!own) b.value = moneyStr(Math.round((num(a.value)||0)*usdRate())); };
+  a.addEventListener("input", fill); b.addEventListener("input", ()=>{ own = b.value !== ""; });
+  return {fill, reset:(v)=>{ own = v !== undefined; if (own) b.value = moneyStr(v); else fill(); }};
+}
 // ===== Jamg'arma maqsadlari =====
 if (!S.goals) S.goals = [];
 if (!S.contrib) S.contrib = [];                 // {id, goal, date, amt (yechishda manfiy), note}
-const goalSaved = id => S.contrib.filter(c=>c.goal===id).reduce((s,c)=>s+c.amt, 0);
+const goalSaved = id => r2(S.contrib.filter(c=>c.goal===id).reduce((s,c)=>s+c.amt, 0));
 const monthsBetween = (fromYm, toYm) => { const [a,b] = fromYm.split("-").map(Number), [c,d] = toYm.split("-").map(Number); return (c-a)*12 + (d-b); };
-$("addGoal").onclick = ()=>{
+$("gCur").onchange = ()=>{ $("gTargetLbl").textContent = `Kerakli summa (${$("gCur").value ? "$" : "so'm"})`; renderRate(); };
+$("addGoal").onclick = async ()=>{
   const name = $("gName").value.trim(), target = num($("gTarget").value), start = num($("gStart").value)||0;
   if (!name) return alert("Maqsad nomini kiriting.");
   if (!(target>0)) return alert("Kerakli summani kiriting.");
   const dl = $("gDeadline").value;
   if (dl && dl < today.slice(0,7)) return alert("Muddat o'tib ketgan oy bo'lmasin.");
-  const g = {id:uid(), name, target, deadline:dl||"", created:today};
+  const cur = $("gCur").value;
+  if (cur && !usdRate() && !await setRate()) return;
+  const g = {id:uid(), name, target, deadline:dl||"", created:today, ...(cur ? {cur} : {})};
   S.goals.push(g);
-  if (start > 0) S.contrib.push({id:uid(), goal:g.id, date:today, time:nowTime(), amt:start, note:"Boshlang'ich summa", init:true});   // oylik hisobga kirmaydi
-  $("gName").value = $("gTarget").value = $("gDeadline").value = $("gStart").value = "";
+  if (start > 0) S.contrib.push({id:uid(), goal:g.id, date:today, time:nowTime(), amt:start, note:"Boshlang'ich summa", init:true, ...(cur ? {cur, som:0} : {})});   // oylik hisobga kirmaydi
+  $("gName").value = $("gTarget").value = $("gDeadline").value = $("gStart").value = $("gCur").value = ""; $("gCur").onchange();
   save(); render();
 };
 window.goalMove = async (id, sign)=>{
   const g = S.goals.find(x=>x.id===id), saved = goalSaved(id);
-  const r = await askMoney({title: sign>0 ? `"${g.name}" — qancha qo'yasiz?` : `"${g.name}" dan qancha yechib olasiz?`, hint: sign>0 ? "" : `Jamg'armada bor: ${fmt(saved)}`,
-    from:{label: sign>0 ? "Qaysi kartadan" : "Qaysi kartaga", value:localStorage.getItem("xarajat_goalcard") || "", extra:[["-","Pul o'z joyida qoladi (qoldiq o'zgarmaydi)"]]},
-    check: r=>!(r.amt>0) ? "Summani kiriting." : sign<0 && r.amt > saved ? `Jamg'armada faqat ${fmt(saved)} bor.` : ""});
+  const r = await askMoney({title: sign>0 ? `"${g.name}" — qancha qo'yasiz?` : `"${g.name}" dan qancha yechib olasiz?`, hint: sign>0 ? "" : `Jamg'armada bor: ${fmtC(saved, g.cur)}`, cur:g.cur,
+    from:{label: sign>0 ? "Qaysi kartadan" : "Qaysi kartaga", value:g.cur ? "-" : localStorage.getItem("xarajat_goalcard") || "", extra:g.cur ? [] : [["-","Pul o'z joyida qoladi (qoldiq o'zgarmaydi)"]]},
+    check: r=>!(r.amt>0) ? "Summani kiriting." : sign<0 && r.amt > saved ? `Jamg'armada faqat ${fmtC(saved, g.cur)} bor.` : ""});
   if (!r) return;
-  const amt = r.amt; localStorage.setItem("xarajat_goalcard", r.from);
-  S.contrib.push({id:uid(), goal:id, date:today, time:nowTime(), amt:sign*amt, card:r.from, note:""});
+  const amt = r.amt; if (!g.cur) localStorage.setItem("xarajat_goalcard", r.from);
+  S.contrib.push({id:uid(), goal:id, date:today, time:nowTime(), amt:sign*amt, card:r.from, note:"", ...(g.cur ? {cur:g.cur, som:sign*r.som} : {})});
   save(); render();
   if (sign>0 && saved < g.target && saved+amt >= g.target) alert(`🎉 Tabriklayman! "${g.name}" maqsadiga yetdingiz!`);
 };
 window.delGoal = id=>{
   const g = S.goals.find(x=>x.id===id), saved = goalSaved(id);
-  if (!confirm(`"${g.name}" maqsadi o'chirilsinmi?` + (saved ? ` Unda ${fmt(saved)} hisoblangan — bu yozuvlar ham o'chadi.` : ""))) return;
+  if (!confirm(`"${g.name}" maqsadi o'chirilsinmi?` + (saved ? ` Unda ${fmtC(saved, g.cur)} hisoblangan — bu yozuvlar ham o'chadi.` : ""))) return;
   S.contrib.filter(c=>c.goal===id).forEach(c=>tomb(c.id));
   S.contrib = S.contrib.filter(c=>c.goal!==id);
   S.goals = S.goals.filter(x=>x.id!==id); tomb(id);
@@ -1094,7 +1141,7 @@ window.delGoal = id=>{
 };
 window.goalHistory = id=>{
   const rows = S.contrib.filter(c=>c.goal===id).sort((a,b)=>dtKey(b).localeCompare(dtKey(a)));
-  alert(rows.length ? rows.map(c=>`${dfmt(c)}   ${c.amt>0?"+":"−"}${fmt(Math.abs(c.amt))}${c.note?"  ("+c.note+")":""}`).join("\n") : "Hali harakat yo'q.");
+  alert(rows.length ? rows.map(c=>`${dfmt(c)}   ${c.amt>0?"+":"−"}${fmtC(Math.abs(c.amt), c.cur)}${c.som ? ` = ${fmt(Math.abs(c.som))}` : ""}${c.note?"  ("+c.note+")":""}`).join("\n") : "Hali harakat yo'q.");
 };
 function renderGoals(){
   const cur = today.slice(0,7);
@@ -1105,7 +1152,7 @@ function renderGoals(){
   const list = [...S.goals].sort((a,b)=>(goalSaved(a.id)>=a.target)-(goalSaved(b.id)>=b.target) || (a.deadline||"9999").localeCompare(b.deadline||"9999"));
   $("goals").innerHTML = list.map(g=>{
     const saved = goalSaved(g.id), left = Math.max(0, g.target-saved), p = Math.min(100, saved/g.target*100), done = saved >= g.target;
-    const thisMonth = S.contrib.filter(c=>c.goal===g.id && !c.init && c.date.startsWith(cur)).reduce((s,c)=>s+c.amt,0);
+    const thisMonth = S.contrib.filter(c=>c.goal===g.id && !c.init && c.date.startsWith(cur)).reduce((s,c)=>s+c.amt,0), f = v => fmtC(v, g.cur);
     let plan = "";
     if (done) plan = `<span style="color:var(--green)">🎉 Maqsadga yetildi!</span>`;
     else if (g.deadline){
@@ -1113,13 +1160,13 @@ function renderGoals(){
       const [dy,dm] = g.deadline.split("-");
       const need = left / m;
       const ok = thisMonth >= need;
-      plan = `Muddat: ${OYLAR_TO[+dm-1]} ${dy} · ${m} oy qoldi<br>Oyiga <b>${fmt(need)}</b> qo'yish kerak · bu oy: <span style="color:${ok?"var(--green)":"inherit"}">${thisMonth>0?fmt(thisMonth):"hali yo'q"}${ok?" ✓":""}</span>`;
-    } else plan = `Bu oy qo'yildi: ${thisMonth>0?fmt(thisMonth):"hali yo'q"}`;
+      plan = `Muddat: ${OYLAR_TO[+dm-1]} ${dy} · ${m} oy qoldi<br>Oyiga <b>${f(need)}</b> qo'yish kerak · bu oy: <span style="color:${ok?"var(--green)":"inherit"}">${thisMonth>0?f(thisMonth):"hali yo'q"}${ok?" ✓":""}</span>`;
+    } else plan = `Bu oy qo'yildi: ${thisMonth>0?f(thisMonth):"hali yo'q"}`;
     return `<div class="goal${done?" done":""}">
       <div class="top"><b>${esc(g.name)}</b><span class="pct">${Math.floor(p)}%</span></div>
       <div class="track" role="progressbar" aria-valuenow="${Math.floor(p)}" aria-valuemin="0" aria-valuemax="100"><div class="fill" style="width:${p.toFixed(1)}%"></div></div>
-      <div class="top" style="font-variant-numeric:tabular-nums"><span>${fmt(saved)}</span><span class="mut">/ ${fmt(g.target)}</span></div>
-      ${done ? "" : `<div class="mut">Qoldi: ${fmt(left)}</div>`}
+      <div class="top" style="font-variant-numeric:tabular-nums"><span>${f(saved)}</span><span class="mut">/ ${f(g.target)}</span></div>${g.cur && saved ? `<div>${approx(saved, g.cur)}</div>` : ""}
+      ${done ? "" : `<div class="mut">Qoldi: ${f(left)}${approx(left, g.cur)}</div>`}
       <div class="mut" style="color:var(--ink)">${plan}</div>
       <div class="btns">
         <button onclick="goalMove('${g.id}',1)" style="background:var(--btn-g);border-color:var(--btn-g)">+ Qo'yish</button>
@@ -1128,9 +1175,10 @@ function renderGoals(){
         <button class="x" onclick="delGoal('${g.id}')" title="O'chirish" style="margin-left:auto">✕</button>
       </div></div>`;
   }).join("");
-  const totSaved = S.goals.reduce((s,g)=>s+goalSaved(g.id),0), totTarget = S.goals.reduce((s,g)=>s+g.target,0);
-  const ym = $("month").value, monthIn = S.contrib.filter(c=>!c.init && c.date.startsWith(ym)).reduce((s,c)=>s+c.amt,0);
-  $("goalSum").innerHTML = `Jami jamg'arilgan: <b>${fmt(totSaved)}</b> / ${fmt(totTarget)} · tanlangan oyda: <b>${monthIn>=0?"+":"−"}${fmt(Math.abs(monthIn))}</b>`;
+  const usdAny = S.goals.some(g=>g.cur), q = usdAny ? "≈ " : "", rd = v => usdAny ? Math.round(v) : v;
+  const totSaved = rd(S.goals.reduce((s,g)=>s+toSom(goalSaved(g.id), g.cur),0)), totTarget = rd(S.goals.reduce((s,g)=>s+toSom(g.target, g.cur),0));
+  const ym = $("month").value, monthIn = rd(S.contrib.filter(c=>!c.init && c.date.startsWith(ym)).reduce((s,c)=>s+toSom(c.amt, c.cur),0));
+  $("goalSum").innerHTML = `Jami jamg'arilgan: <b>${q}${fmt(totSaved)}</b> / ${q}${fmt(totTarget)} · tanlangan oyda: <b>${q}${monthIn>=0?"+":"−"}${fmt(Math.abs(monthIn))}</b>`;
 }
 
 // ===== Karta va naqd pul qoldiqlari =====
@@ -1148,15 +1196,17 @@ function accBal(acc){
   const sum = (l, f) => l.reduce((s,x)=>s + (mine(x) ? f(x) : 0), 0);
   const dirOf = new Map(S.debts.map(d=>[d.id, d.dir]));
   let v = b.amt + sum(S.inc, x=>x.amt) - sum(S.exp, x=>x.amt)
-    + sum(S.debts, d=>d.dir==="in" ? d.amt : -d.amt)
-    + sum(S.debtPays, p=>dirOf.get(p.debt)==="in" ? -p.amt : p.amt)
-    - sum(S.contrib, c=>c.init ? 0 : c.amt);
+    + sum(S.debts, d=>d.dir==="in" ? somFlow(d) : -somFlow(d))
+    + sum(S.debtPays, p=>dirOf.get(p.debt)==="in" ? -somFlow(p) : somFlow(p))
+    - sum(S.contrib, c=>c.init ? 0 : somFlow(c));
   S.moves.forEach(m=>{ if (dtKey(m) > from) v += (m.to===acc ? m.amt : 0) - (m.from===acc ? m.amt : 0); });
   return Math.round(v*100)/100;
 }
 // Summa (va kerak bo'lsa karta) so'raydigan oyna. check(r) xato matnini qaytarsa — oyna yopilmaydi
 let askDone = null;
-function askMoney({title, hint="", amt=0, from, to, fee=false, ok="Saqlash", check}){
+let akAuto = null;
+const akSomUi = ()=>{ $("akSomBox").hidden = !$("ask").dataset.cur || $("akFrom").value === "-"; };
+function askMoney({title, hint="", amt=0, from, to, fee=false, ok="Saqlash", check, cur=""}){
   if (askDone) askDone(null);
   const accs = [["","Naqd"], ...S.cards.map(c=>[c.id, accLabel(c.id)])];
   const fill = (id, o)=>{ $(id+"Box").hidden = !o; if (!o) return;
@@ -1165,14 +1215,17 @@ function askMoney({title, hint="", amt=0, from, to, fee=false, ok="Saqlash", che
     if ([...$(id).options].some(x=>x.value===o.value)) $(id).value = o.value; };
   $("akTitle").textContent = title; $("akHint").textContent = hint; $("akHint").hidden = !hint;
   $("akAmt").value = moneyStr(amt); $("akFee").value = ""; $("akErr").textContent = ""; $("akFeeBox").hidden = !fee; $("akOk").textContent = ok;
+  if (cur && from) from = {...from, extra:[["-","Dollarning o'zi (so'm qoldig'i o'zgarmaydi)"], ...(from.extra||[])]};
   fill("akFrom", from); fill("akTo", to);
+  $("ask").dataset.cur = cur; $("akAmt").placeholder = cur ? "Summa, $" : "Summa, so'm";
+  akAuto = akAuto || autoSom("akAmt", "akSom"); akAuto.reset(); $("akSomLbl").textContent = "Shu hisobdan o'tgan summa (so'm)"; $("akFrom").onchange = akSomUi; akSomUi();
   $("ask").hidden = false; $("fab").hidden = true;
   setTimeout(()=>{ $("akAmt").focus(); $("akAmt").select(); }, 50);
   return new Promise(res=>{
     askDone = r=>{ askDone = null; $("ask").hidden = true; $("fab").hidden = false; res(r); };
     $("akOk").onclick = ()=>{
-      const r = {amt:num($("akAmt").value), from:$("akFrom").value, to:$("akTo").value, fee:fee ? num($("akFee").value)||0 : 0};
-      const err = check ? check(r) : r.amt > 0 ? "" : "Summani kiriting.";
+      const r = {amt:num($("akAmt").value), from:$("akFrom").value, to:$("akTo").value, fee:fee ? num($("akFee").value)||0 : 0, som:$("akSomBox").hidden ? 0 : num($("akSom").value)||0};
+      const err = (check ? check(r) : r.amt > 0 ? "" : "Summani kiriting.") || (!$("akSomBox").hidden && !(r.som>0) ? "So'mdagi summani ham kiriting." : "");
       if (err){ $("akErr").textContent = err; $("akAmt").focus(); return; }
       askDone(r);
     };
@@ -1234,30 +1287,47 @@ if (!S.debtPays) S.debtPays = [];
 let debtEdit = null;                            // tahrirlanayotgan qarz id si
 const debtPaid = id => Math.round(S.debtPays.filter(p=>p.debt===id).reduce((s,p)=>s+p.amt, 0)*100)/100;
 const debtLeft = d => Math.max(0, Math.round((d.amt - debtPaid(d.id))*100)/100);
-const debtTotal = dir => S.debts.filter(d=>d.dir===dir).reduce((s,d)=>s+debtLeft(d), 0);
+const debtLefts = dir => S.debts.filter(d=>d.dir===dir && debtLeft(d)).map(d=>[debtLeft(d), d.cur]);
 // Oy davomida qarz hisobiga qo'lga kirgan (+) yoki qo'ldan chiqqan (−) pul
 function debtFlow(ym){
   const dirOf = new Map(S.debts.map(d=>[d.id, d.dir]));
-  return S.debts.filter(d=>d.date.startsWith(ym)).reduce((s,d)=>s + (d.dir==="in" ? d.amt : -d.amt), 0)
-    + S.debtPays.filter(p=>p.date.startsWith(ym)).reduce((s,p)=>s + (dirOf.get(p.debt)==="in" ? -p.amt : p.amt), 0);
+  return S.debts.filter(d=>d.date.startsWith(ym)).reduce((s,d)=>s + (d.dir==="in" ? somFlow(d) : -somFlow(d)), 0)
+    + S.debtPays.filter(p=>p.date.startsWith(ym)).reduce((s,p)=>s + (dirOf.get(p.debt)==="in" ? -somFlow(p) : somFlow(p)), 0);
 }
-const debtDirUi = ()=>{ const i = $("dbDir").value === "in"; $("dbNameLbl").textContent = i ? "Kimdan" : "Kimga"; $("dbCardLbl").textContent = i ? "Qaysi kartaga" : "Qaysi kartadan"; };
+const debtDirUi = ()=>{ const i = $("dbDir").value === "in"; $("dbNameLbl").textContent = i ? "Kimdan" : "Kimga"; $("dbCardLbl").textContent = i ? "Qaysi kartaga" : "Qaysi kartadan"; $("dbSomLbl").textContent = i ? "Kartaga tushgani (so'm)" : "Kartadan ketgani (so'm)"; };
+const dbAuto = autoSom("dbAmt", "dbSom");
+const dbSomUi = ()=>{ $("dbSomBox").hidden = !$("dbCur").value || $("dbCard").value === "-"; };
+function debtCurUi(){
+  const usd = $("dbCur").value === "usd", opt = $("dbCard").querySelector('option[value="-"]');
+  $("dbAmtLbl").textContent = `Summa (${usd ? "$" : "so'm"})`;
+  if (usd && !opt){ $("dbCard").insertAdjacentHTML("afterbegin", USD_KEEP); $("dbCard").value = "-"; }
+  if (!usd && opt){ const was = $("dbCard").value === "-"; opt.remove(); if (was) $("dbCard").value = ""; }
+  dbSomUi(); renderRate();
+}
+$("dbCur").onchange = ()=>{ debtCurUi(); dbAuto.reset(); };
+$("dbCard").onchange = ()=>{ dbSomUi(); dbAuto.fill(); };
+debtDirUi();
 $("dbDir").onchange = debtDirUi;
 $("dbDate").value = today;
 function endDebtEdit(){
   debtEdit = null;
   $("addDebt").textContent = "Qo'shish"; $("cancelDebt").hidden = true;
-  $("dbName").value = $("dbAmt").value = $("dbDue").value = $("dbNote").value = ""; $("dbDate").value = today;
+  $("dbName").value = $("dbAmt").value = $("dbDue").value = $("dbNote").value = $("dbCur").value = ""; $("dbDate").value = today;
+  $("dbCur").disabled = false; debtCurUi(); dbAuto.reset();
 }
 $("cancelDebt").onclick = endDebtEdit;
-$("addDebt").onclick = ()=>{
+$("addDebt").onclick = async ()=>{
   const name = $("dbName").value.trim(), amt = num($("dbAmt").value), date = $("dbDate").value || today, due = $("dbDue").value;
   if (!name) return alert("Ismini kiriting.");
   if (!(amt>0)) return alert("Summani kiriting.");
   if (due && due < date) return alert("Qaytarish muddati qarz sanasidan oldin bo'lmasin.");
-  const fields = {dir:$("dbDir").value, name, amt, date, due, card:$("dbCard").value, note:$("dbNote").value.trim()};
+  const cur = $("dbCur").value;
+  if (cur && !usdRate()){ if (!await setRate()) return; dbAuto.fill(); }
+  const som = $("dbSomBox").hidden ? 0 : num($("dbSom").value)||0;
+  if (!$("dbSomBox").hidden && !(som>0)) return alert("Kartadan o'tgan summani so'mda kiriting.");
+  const fields = {dir:$("dbDir").value, name, amt, date, due, card:$("dbCard").value, note:$("dbNote").value.trim(), cur, som};
   const old = debtEdit && S.debts.find(x=>x.id===debtEdit);
-  if (old && amt < debtPaid(old.id)) return alert(`Bu qarzning ${fmt(debtPaid(old.id))} qismi qaytarilgan — summa undan kam bo'lmasin.`);
+  if (old && amt < debtPaid(old.id)) return alert(`Bu qarzning ${fmtC(debtPaid(old.id), cur)} qismi qaytarilgan — summa undan kam bo'lmasin.`);
   if (old) Object.assign(old, fields, {u:Date.now()});
   else S.debts.push({id:uid(), ...fields, time:nowTime()});
   endDebtEdit(); save(); render();
@@ -1265,29 +1335,31 @@ $("addDebt").onclick = ()=>{
 window.editDebt = id=>{
   const d = S.debts.find(x=>x.id===id); if (!d) return;
   debtEdit = id;
+  $("dbCur").value = d.cur || ""; $("dbCur").disabled = S.debtPays.some(p=>p.debt===id); debtCurUi();   // qaytarish yozilgan bo'lsa, valyuta almashmaydi
   $("dbDir").value = d.dir; $("dbName").value = d.name; $("dbAmt").value = moneyStr(d.amt); $("dbDate").value = d.date; $("dbCard").value = d.card || ""; $("dbDue").value = d.due || ""; $("dbNote").value = d.note || "";
+  dbSomUi(); d.som ? dbAuto.reset(d.som) : dbAuto.reset();
   debtDirUi(); $("addDebt").textContent = "Yangilash"; $("cancelDebt").hidden = false;
   $("debtSec").scrollIntoView({behavior:"smooth", block:"start"});
 };
 window.payDebt = async id=>{
   const d = S.debts.find(x=>x.id===id); if (!d) return;
   const left = debtLeft(d), isIn = d.dir==="in";
-  const r = await askMoney({title:`${d.name} — qancha ${isIn ? "qaytardingiz" : "qaytardi"}?`, hint:`Qolgan qarz: ${fmt(left)}`, amt:left,
+  const r = await askMoney({title:`${d.name} — qancha ${isIn ? "qaytardingiz" : "qaytardi"}?`, hint:`Qolgan qarz: ${fmtC(left, d.cur)}`, amt:left, cur:d.cur,
     from:{label:isIn ? "Qaysi kartadan" : "Qaysi kartaga", value:d.card || ""},
-    check: r=>!(r.amt>0) ? "Summani kiriting." : r.amt > left ? `Qolgan qarz ${fmt(left)} — undan ko'p kiritib bo'lmaydi.` : ""});
+    check: r=>!(r.amt>0) ? "Summani kiriting." : r.amt > left ? `Qolgan qarz ${fmtC(left, d.cur)} — undan ko'p kiritib bo'lmaydi.` : ""});
   if (!r) return;
-  const amt = r.amt, p = {id:uid(), debt:id, date:today, time:nowTime(), amt, card:r.from};
+  const amt = r.amt, p = {id:uid(), debt:id, date:today, time:nowTime(), amt, card:r.from, ...(d.cur ? {cur:d.cur, som:r.som} : {})};
   S.debtPays.push(p); save(); render();
-  toast(amt === left ? `✓ ${esc(d.name)} — qarz yopildi` : `✓ ${fmt(amt)} · ${esc(d.name)}`, ()=>dropDebtPay(p.id));
+  toast(amt === left ? `✓ ${esc(d.name)} — qarz yopildi` : `✓ ${fmtC(amt, d.cur)} · ${esc(d.name)}`, ()=>dropDebtPay(p.id));
 };
 function dropDebtPay(pid){ S.debtPays = S.debtPays.filter(p=>p.id!==pid); tomb(pid); save(); render(); }
 window.delDebtPay = pid=>{
   const p = S.debtPays.find(x=>x.id===pid);
-  if (p && confirm(`${dmy(p.date)} dagi ${fmt(p.amt)} qaytarish yozuvi o'chirilsinmi?`)) dropDebtPay(pid);
+  if (p && confirm(`${dmy(p.date)} dagi ${fmtC(p.amt, p.cur)} qaytarish yozuvi o'chirilsinmi?`)) dropDebtPay(pid);
 };
 window.delDebt = id=>{
   const d = S.debts.find(x=>x.id===id); if (!d) return;
-  if (!confirm(`${d.name} — ${fmt(d.amt)} qarz yozuvi o'chirilsinmi? Qaytarish tarixi ham o'chadi.`)) return;
+  if (!confirm(`${d.name} — ${fmtC(d.amt, d.cur)} qarz yozuvi o'chirilsinmi? Qaytarish tarixi ham o'chadi.`)) return;
   if (debtEdit === id) endDebtEdit();
   S.debtPays.filter(p=>p.debt===id).forEach(p=>tomb(p.id));
   S.debtPays = S.debtPays.filter(p=>p.debt!==id);
@@ -1304,25 +1376,26 @@ function renderDebts(){
     const left = debtLeft(d), paid = debtPaid(d.id), late = left > 0 && d.due && d.due < today, isIn = d.dir==="in";
     const pays = S.debtPays.filter(p=>p.debt===d.id).sort((a,b)=>dtKey(b).localeCompare(dtKey(a)));
     return `<div class="loan${late ? " late" : ""}">
-      <div class="loan-h"><b>${esc(d.name)}</b><b style="color:${!left ? "var(--mut)" : isIn ? "var(--red)" : "var(--green)"}">${left ? fmt(left) : "✅ Yopildi"}</b></div>
+      <div class="loan-h"><b>${esc(d.name)}</b><b style="color:${!left ? "var(--mut)" : isIn ? "var(--red)" : "var(--green)"}">${left ? fmtC(left, d.cur) : "✅ Yopildi"}</b></div>${d.cur && left ? `<div>${approx(left, d.cur)}</div>` : ""}
       ${paid && left ? `<div class="loan-bar"><i style="width:${(paid/d.amt*100).toFixed(1)}%"></i></div>` : ""}
-      <div class="mut">${isIn ? "Oldim" : "Berdim"}: ${fmt(d.amt)} · ${dmy(d.date)}${paid && left ? ` · qaytarildi ${fmt(paid)}` : ""}</div>
+      <div class="mut">${isIn ? "Oldim" : "Berdim"}: ${fmtC(d.amt, d.cur)}${d.som ? ` (${fmt(d.som)})` : ""} · ${dmy(d.date)}${paid && left ? ` · qaytarildi ${fmtC(paid, d.cur)}` : ""}</div>
       ${d.due && left ? `<div class="mut">Muddat: ${dmy(d.due)} · <span style="${late ? "color:var(--red)" : dayDiff(d.due, today) <= 3 ? "color:var(--amber)" : ""}">${debtDueText(d)}</span></div>` : ""}
       ${d.note ? `<div class="mut">${esc(d.note)}</div>` : ""}
-      ${pays.length ? `<details><summary class="mut">Qaytarishlar (${pays.length})</summary>${pays.map(p=>`<div class="pay"><span class="mut">${dfmt(p)}</span><span>${fmt(p.amt)}<button class="x" onclick="delDebtPay('${p.id}')" title="O'chirish">✕</button></span></div>`).join("")}</details>` : ""}
+      ${pays.length ? `<details><summary class="mut">Qaytarishlar (${pays.length})</summary>${pays.map(p=>`<div class="pay"><span class="mut">${dfmt(p)}</span><span>${fmtC(p.amt, p.cur)}${p.som ? ` <span class="mut">= ${fmt(p.som)}</span>` : ""}<button class="x" onclick="delDebtPay('${p.id}')" title="O'chirish">✕</button></span></div>`).join("")}</details>` : ""}
       <div class="btns">${left ? `<button onclick="payDebt('${d.id}')" style="background:var(--btn-g);border-color:var(--btn-g)">${isIn ? "Qaytardim" : "Qaytardi"}</button>` : ""}
         <button class="ghost" onclick="editDebt('${d.id}')" title="Tahrirlash">✏️</button>
         <button class="x" onclick="delDebt('${d.id}')" title="O'chirish" style="margin-left:auto">✕</button></div></div>`; };
   const group = (dir, title)=>{ const l = open.filter(d=>d.dir===dir).sort(order);
-    return l.length ? `<div class="bs-h">${title}: ${fmt(debtTotal(dir))}</div><div class="loans">${l.map(card).join("")}</div>` : ""; };
+    return l.length ? `<div class="bs-h">${title}: <span style="text-transform:none">${mixTxt(debtLefts(dir))}</span></div><div class="loans">${l.map(card).join("")}</div>` : ""; };
   $("debts").innerHTML = (group("out", "Menga qaytarishadi") + group("in", "Men qaytaraman") || `<div class="mut">${closed.length ? "Ochiq qarz yo'q." : "Hali qarz yozilmagan."}</div>`)
     + (closed.length ? `<details style="margin-top:8px"><summary class="mut" style="cursor:pointer">Yopilgan qarzlar (${closed.length})</summary><div class="loans" style="margin-top:8px">${closed.sort((a,b)=>b.date.localeCompare(a.date)).map(card).join("")}</div></details>` : "");
-  for (const [dir, box, val] of [["out","kOutBox","kOut"],["in","kInBox","kIn"]]){ const t = debtTotal(dir); $(box).hidden = !t; $(val).textContent = fmt(t); }
+  for (const [dir, box, val] of [["out","kOutBox","kOut"],["in","kInBox","kIn"]]){ const l = debtLefts(dir), usd = l.some(x=>x[1]); $(box).hidden = !l.length;
+    $(val).textContent = usd && !usdRate() ? mixTxt(l) : (usd ? "≈ " : "") + fmt(usd ? Math.round(l.reduce((s,[v,c])=>s+toSom(v,c), 0)) : l.reduce((s,x)=>s+x[0], 0)); }
   // Eslatma: muddati o'tgan yoki 3 kun ichida keladigan qarzlar
   const near = open.filter(d=>d.due && dayDiff(d.due, today) <= 3).sort(order), el = $("debtWarn");
   el.style.display = near.length ? "flex" : "none";
   if (!near.length) return;
-  el.innerHTML = `<span style="flex:1">🤝 Qarz muddati: ${near.map(d=>`<b>${esc(d.name)}</b>${d.dir==="in" ? "ga qaytarishingiz kerak" : " sizga qaytarishi kerak"} (${fmt(debtLeft(d))}, ${debtDueText(d)})`).join(", ")}.</span><button id="debtGo">Ko'rish</button>`;
+  el.innerHTML = `<span style="flex:1">🤝 Qarz muddati: ${near.map(d=>`<b>${esc(d.name)}</b>${d.dir==="in" ? "ga qaytarishingiz kerak" : " sizga qaytarishi kerak"} (${fmtC(debtLeft(d), d.cur)}, ${debtDueText(d)})`).join(", ")}.</span><button id="debtGo">Ko'rish</button>`;
   $("debtGo").onclick = goDebts;
 }
 function goDebts(){ reveal($("debtSec")); $("debtSec").scrollIntoView({behavior:"smooth"}); }
@@ -1652,6 +1725,7 @@ function mergeData(L, R, localWins){
   const cids = new Set(out.cards.map(c=>c.id));
   [...out.exp, ...out.inc, ...out.tpls, ...out.bills].forEach(x=>{ if (x.card && !cids.has(x.card)){ x.card = ""; x.nb = 1; } });
   out.moves = byId(L.moves||[], R.moves||[]);
+  out.usd = [L.usd, R.usd].filter(Boolean).sort((a,b)=>(b.u||0)-(a.u||0))[0] || null;      // oxirgi kiritilgan kurs
   out.bal = {...(L.bal||{})};                                 // har bir hisob uchun oxirgi kiritilgan qoldiq ustun
   Object.entries(R.bal||{}).forEach(([k,v])=>{ if (!out.bal[k] || v.u >= out.bal[k].u) out.bal[k] = v; });
   Object.keys(out.bal).forEach(k=>{ if (k !== "cash" && !cids.has(k)) delete out.bal[k]; });
@@ -1922,7 +1996,7 @@ function reportHtml(ym){
   const tE = exp.reduce((s,x)=>s+x.amt,0), tI = inc.reduce((s,x)=>s+x.amt,0), bal = tI - tE;
   const pk = addMonths(ym, -1), prevE = S.exp.filter(x=>x.date.startsWith(pk)).reduce((s,x)=>s+x.amt,0);
   const days = ym === today.slice(0,7) ? +today.slice(8) : dim(ym);
-  const toGoals = S.contrib.filter(c=>!c.init && c.date.startsWith(ym)).reduce((s,c)=>s+c.amt,0);
+  const toGoals = S.contrib.filter(c=>!c.init && c.date.startsWith(ym)).reduce((s,c)=>s+somFlow(c),0);
   const pct = (v,t) => t ? Math.round(v/t*100) + "%" : "—";
   const kpi = (l,v,c="") => `<div class="k"><div class="l">${l}</div><div class="v" style="color:${c}">${v}</div></div>`;
   const tbl = (head, rows, empty) => rows.length ? `<table><tr>${head.map(h=>`<th${h[1]?' class="n"':""}>${h[0]}</th>`).join("")}</tr>${rows.join("")}</table>` : `<p class="m">${empty}</p>`;
@@ -1940,10 +2014,10 @@ function reportHtml(ym){
     return `<tr><td>${isInc(b)?"💰 ":""}${esc(b.name)}<div class="m">har oy ${b.day}-kuni${b.count ? ` · ${payNo(b,ym)}-to'lov` : ""}</div></td><td class="n">${fmt(p ? p.amt : planAmt(b,ym))}</td><td class="${st.k==="late" && !isInc(b) ? "r" : st.k==="paid" ? "g" : ""}">${esc(st.t)}</td></tr>`; });
   const debts = S.bills.filter(b=>b.total && !isInc(b));
   const debtRows = debts.map(b=>`<tr><td>${esc(b.name)}</td><td class="n">${fmt(b.total)}</td><td class="n">${fmt(billPaidSum(b))}</td><td class="n"><b>${fmt(billLeft(b))}</b></td></tr>`);
-  const odRows = S.debts.filter(d=>debtLeft(d)>0).map(d=>`<tr><td>${esc(d.name)}${d.note ? `<div class="m">${esc(d.note)}</div>` : ""}</td><td>${d.dir==="in" ? "Oldim" : "Berdim"}</td><td>${dmy(d.date)}</td><td>${d.due ? dmy(d.due) : "—"}</td><td class="n">${fmt(d.amt)}</td><td class="n"><b>${fmt(debtLeft(d))}</b></td></tr>`);
+  const odRows = S.debts.filter(d=>debtLeft(d)>0).map(d=>`<tr><td>${esc(d.name)}${d.note ? `<div class="m">${esc(d.note)}</div>` : ""}</td><td>${d.dir==="in" ? "Oldim" : "Berdim"}</td><td>${dmy(d.date)}</td><td>${d.due ? dmy(d.due) : "—"}</td><td class="n">${fmtC(d.amt, d.cur)}</td><td class="n"><b>${fmtC(debtLeft(d), d.cur)}</b>${d.cur && usdRate() ? `<div class="m">≈ ${fmt(Math.round(toSom(debtLeft(d), d.cur)))}</div>` : ""}</td></tr>`);
   const balRows = [...S.cards.map(c=>c.id), ""].filter(a=>S.bal[a || "cash"]).map(a=>`<tr><td>${esc(accLabel(a))}</td><td class="n"><b>${fmt(accBal(a))}</b></td></tr>`);
   const goalRows = S.goals.map(g=>{ const sv = goalSaved(g.id);
-    return `<tr><td>${esc(g.name)}${bar(sv,g.target,"#2f6fed")}</td><td class="n">${fmt(sv)}</td><td class="n">${fmt(g.target)}</td><td class="n">${pct(sv,g.target)}</td></tr>`; });
+    return `<tr><td>${esc(g.name)}${bar(sv,g.target,"#2f6fed")}</td><td class="n">${fmtC(sv, g.cur)}${g.cur && usdRate() ? `<div class="m">≈ ${fmt(Math.round(toSom(sv, g.cur)))}</div>` : ""}</td><td class="n">${fmtC(g.target, g.cur)}</td><td class="n">${pct(sv,g.target)}</td></tr>`; });
   // Barcha yozuvlar
   const recs = [...exp.map(x=>({...x, inc:false, k:x.cat})), ...inc.map(x=>({...x, inc:true, k:x.src}))].sort((a,b)=>dtKey(a).localeCompare(dtKey(b)));
   const recRows = recs.map(x=>`<tr><td style="white-space:nowrap">${dfmt(x)}</td><td>${x.inc ? "Daromad" : "Xarajat"}</td><td>${esc(x.k)}</td><td>${esc(cardName(x.card))}</td><td>${esc(x.note||"")}</td><td class="n ${x.inc?"g":""}" style="white-space:nowrap">${x.inc?"+":"−"}${fmt(x.amt)}</td></tr>`);
@@ -2017,7 +2091,7 @@ function forecast(){
   const plan = l => l.reduce((s,b)=>s+planAmt(b, ym), 0);
   const bills = act.filter(b=>!isInc(b)), incs = act.filter(b=>isInc(b) && dueDate(b, ym) >= today);
   const debts = S.debts.filter(d=>d.dir==="in" && d.due && d.due <= ym+"-31" && debtLeft(d) > 0);
-  const toPay = plan(bills), toGet = plan(incs), toDebt = debts.reduce((s,d)=>s+debtLeft(d), 0);
+  const toPay = plan(bills), toGet = plan(incs), toDebt = debts.reduce((s,d)=>s+toSom(debtLeft(d), d.cur), 0);
   const accs = [...S.cards.map(c=>c.id), ""], known = accs.filter(a=>S.bal[a || "cash"]);
   const have = known.length ? known.reduce((s,a)=>s+accBal(a), 0) : null;
   const free = have === null ? null : have + toGet - toPay - toDebt;                  // majburiy to'lovlardan keyin qoladigan pul
@@ -2139,7 +2213,7 @@ function render(){
     S.cats.map((c,i)=>`<tr><td title="${esc(c.kw.join(", "))}">${esc(c.name)}</td><td class="n">${limInput(c.name)}</td><td><button class="x" onclick="delCat(${i})">✕</button></td></tr>`).join("") +
     `<tr><td>Boshqa</td><td class="n">${limInput("Boshqa")}</td><td></td></tr>`;
   const cardOpts = `<option value="">Kartasiz / naqd</option>` + S.cards.map(c=>`<option value="${c.id}">${esc(c.name)} •••• ${c.last4}</option>`).join("");
-  for (const id of ["eCard","iCard","dbCard"]){ const v = $(id).value; $(id).innerHTML = cardOpts; if ([...$(id).options].some(o=>o.value===v)) $(id).value = v; }
+  for (const id of ["eCard","iCard","dbCard"]){ const v = $(id).value; $(id).innerHTML = (id === "dbCard" && $("dbCur").value ? USD_KEEP : "") + cardOpts; if ([...$(id).options].some(o=>o.value===v)) $(id).value = v; }
   const srcs = [...new Set([...INC_SRC, ...S.inc.map(x=>x.src)])];
   $("srcList").innerHTML = srcs.map(s=>`<option value="${esc(s)}">`).join("");
 
@@ -2162,7 +2236,7 @@ function render(){
   const bal = incTotal - total;
   $("kBal").textContent = (bal>0?"+":"") + fmt(bal);
   $("kBal").style.color = bal<0 ? "var(--red)" : bal>0 ? "var(--green)" : "";
-  const toGoals = S.contrib.filter(c=>!c.init && c.date.startsWith(ym)).reduce((s,c)=>s+c.amt,0);
+  const toGoals = S.contrib.filter(c=>!c.init && c.date.startsWith(ym)).reduce((s,c)=>s+somFlow(c),0);
   const df = debtFlow(ym);
   $("kSave").textContent = ((incTotal ? (bal>=0 ? `Daromadning ${Math.round(bal/incTotal*100)}% tejaldi` : `Daromaddan ${fmt(-bal)} ko'p sarflandi`) : "")
     + (toGoals>0 ? ` · shundan ${fmt(toGoals)} jamg'armaga o'tkazildi` : toGoals<0 ? ` · jamg'armadan ${fmt(-toGoals)} yechildi` : "")
@@ -2184,7 +2258,7 @@ function render(){
   $("list").innerHTML = recTable([...cur.map(asExp), ...curInc.map(asInc)].sort(newest), "Bu oyda hali yozuv yo'q");
   renderSearch();
   renderBills(); if (SCHED) renderSched();
-  renderDebts(); renderBal(); renderForecast(); renderTpls();
+  renderDebts(); renderRate(); renderBal(); renderForecast(); renderTpls();
   $("payDot").hidden = $("billWarn").style.display === "none" && $("debtWarn").style.display === "none";
   renderGoals();
 }
