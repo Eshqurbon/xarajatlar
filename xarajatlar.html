@@ -268,6 +268,24 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
   #themeBtns{display:flex;gap:8px;flex-wrap:wrap}
   #themeBtns button{flex:1 1 90px;background:var(--field);color:var(--ink);border-color:var(--line)}
   #themeBtns button[aria-pressed="true"]{background:var(--btn);color:#fff;border-color:var(--btn)}
+  .phoneRows{display:none}
+  #salaryBox{margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:14px}
+  #salaryBox summary,.phoneRows summary{cursor:pointer}
+  #salaryPlan{line-height:1.65;margin:8px 0}
+  @media(max-width:760px){
+    .phoneRows:not([hidden]){display:block}
+    .recs{display:none!important}
+    .phoneRows h3,.phoneRows summary{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:14px}
+    .phoneRows h3{color:var(--mut);padding:10px 0;margin:10px 0 0;border-bottom:1px solid var(--line)}
+    .phoneRows summary{list-style:none;min-height:56px;overflow-wrap:anywhere}
+    .phoneRows summary::-webkit-details-marker{display:none}
+    .phoneRows summary strong{flex-shrink:0;max-width:60%;text-align:right}
+    .phoneRows details{border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+    .phoneRows details[open]{padding-bottom:10px}
+    .phoneRows button,#moreMonth,#srNext{min-height:44px}
+    #moreMonth,#srNext{width:100%;margin-top:10px}
+    #salaryBox .row{grid-template-columns:minmax(0,1fr)}
+  }
 </style>
 </head>
 <body>
@@ -332,6 +350,17 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
 
   <section class="wide" id="billSec" data-tab="pay">
     <h2>⏰ Oylik to'lovlar va daromadlar</h2>
+    <div id="salaryPlan"></div>
+    <details id="salaryBox"><summary>Avans va oylikni rejalash</summary>
+      <p class="mut">Har oy 20-kuni ⅓ avans, keyingi oyning 7-kuni qoldiq. Dam olish kuniga to‘g‘ri kelsa, oldingi juma. Pul tushganda “Tushdi”ni bosing.</p>
+      <div class="row">
+        <div><label for="salaryMonth">Birinchi ish oyi</label><input id="salaryMonth" type="month"></div>
+        <div><label for="salaryTotal">Bir oylik jami (so‘m)</label><input id="salaryTotal" class="money" inputmode="decimal"></div>
+        <div><label for="salaryCard">Hisob</label><select id="salaryCard"></select></div>
+      </div>
+      <p id="salaryPreview" class="mut"></p>
+      <button id="addSalary">Har oyga reja qo‘shish</button>
+    </details>
     <div class="row">
       <div><label for="bKind">Turi</label><select id="bKind"><option value="">To'lov (xarajat)</option><option value="inc">Daromad (oylik, avans)</option></select></div>
       <div><label for="bName">Nomi</label><input id="bName" placeholder="masalan Kredit, Internet, Ijara"></div>
@@ -494,8 +523,15 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
       </div>
     </details>
     <div id="srSum" aria-live="polite"></div>
+    <div class="phoneRows" id="searchPhone"></div>
     <table id="srList" class="recs"></table>
     <button class="ghost" id="srNext" hidden style="margin-top:8px"></button>
+  </section>
+  <section class="wide" data-tab="rec" id="monthRecords">
+    <h2 id="recordsTitle">Shu oy yozuvlari</h2>
+    <div class="phoneRows" id="monthPhone"></div>
+    <table id="list" class="recs"></table>
+    <button id="moreMonth" class="ghost" hidden></button>
   </section>
 
   <section class="wide" data-tab="rec" id="repSec">
@@ -517,10 +553,7 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
     <table id="byCard"></table>
   </section>
 
-  <section class="wide" data-tab="rec">
-    <h2>Shu oy yozuvlari</h2>
-    <table id="list" class="recs"></table>
-  </section>
+
 
   <section class="wide" id="tplSec" data-tab="set">
     <h2>⚡ Tezkor shablonlar</h2>
@@ -936,7 +969,9 @@ window.editPlan = (id, ym)=>{
 };
 // ===== Telefon menyusi =====
 function showTab(t){
+  if (window._ready && document.body.dataset.tab==="rec") recScroll=window.scrollY;
   document.body.dataset.tab = t;
+  if (window._ready && t==="rec" && compactRecords.matches) requestAnimationFrame(()=>window.scrollTo(0,recScroll));
   document.querySelectorAll("#tabbar button").forEach(b=>b.classList.toggle("on", b.dataset.go===t));
   localStorage.setItem("xarajat_tab", t);
   // Yashirin bo'limda grafikning eni 0 bo'ladi — bo'lim ochilganda ekran eniga moslab qayta chiziladi
@@ -979,7 +1014,58 @@ function renderSched(){
 $("schedClose").onclick = ()=>{ SCHED = null; $("schedBox").hidden = true; };
 const fineText = (b, days) => b.fine && days > 0 ? ` · penya ≈ ${fmt(b.fine*days)}` : "";
 const dim = ym => { const [y,m] = ym.split("-").map(Number); return new Date(y,m,0).getDate(); };
-const dueDate = (b, ym) => `${ym}-${String(Math.min(b.day, dim(ym))).padStart(2,"0")}`;
+function dueDate(b,ym){
+  let day=Math.min(b.day,dim(ym));
+  if (b.salary){
+    const dow=new Date(ym+"-"+String(day).padStart(2,"0")+"T12:00:00").getDay();
+    if (dow===6 || dow===0) day-=dow===6?1:2;
+  }
+  return ym+"-"+String(day).padStart(2,"0");
+}
+function salaryParts(){
+  const from=$("salaryMonth").value, total=num($("salaryTotal").value), advance=r2(total/3);
+  if (!/^\d{4}-\d{2}$/.test(from) || !Number.isFinite(total) || advance<=0) return [];
+  const common={kind:"inc",card:$("salaryCard").value};
+  return [{...common,from,day:20,amt:advance,name:"Avans",cat:"Avans",salary:"advance"},
+    {...common,from:addMonths(from,1),day:7,amt:r2(total-advance),name:"Oylik qoldig‘i",cat:"Ish haqi",salary:"balance"}];
+}
+function previewSalary(){
+  $("salaryPreview").textContent=salaryParts().map(b=>dmy(dueDate(b,b.from))+" · "+fmt(b.amt)).join(" + ");
+}
+$("salaryTotal").oninput=$("salaryMonth").oninput=previewSalary;
+$("addSalary").onclick=()=>{
+  const parts=salaryParts();
+  if (!parts.length) return alert("Ish oyi va umumiy summani kiriting.");
+  if (S.bills.some(b=>b.salary)) return alert("Avans yoki oylik rejasi allaqachon bor. Avval mavjud rejani tekshiring.");
+  if (S.bills.some(b=>isInc(b)&&["Ish haqi","Avans"].includes(b.cat)) &&
+      !confirm("Ish haqi yoki avans rejasi mavjud. Daromad prognozi ikki marta hisoblanishi mumkin. Alohida reja qo‘shilsinmi?")) return;
+  S.bills.push(...parts.map(b=>({...b,id:uid()})));
+  $("month").value=parts[0].from;
+  $("salaryBox").open=false;
+  $("salaryTotal").value="";
+  save();render();
+};
+function renderSalary(ym){
+  const box=$("salaryPlan");
+  box.replaceChildren();
+  const parts=S.bills.filter(b=>b.salary).map(b=>{
+    const month=b.salary==="balance"?addMonths(ym,1):ym;
+    return {b,month,paid:isPaid(b,month)};
+  }).filter(x=>billActive(x.b,x.month)).sort((a,b)=>a.month.localeCompare(b.month));
+  if (!parts.length) return;
+  const title=document.createElement("b");
+  title.textContent=monthName(ym)+" uchun ish haqi · "+fmt(parts.reduce((s,x)=>s+planAmt(x.b,x.month),0));
+  box.append(title);
+  for (const {b,month,paid} of parts){
+    const line=document.createElement("div");
+    line.textContent=b.name+" · "+dmy(dueDate(b,month))+" · "+fmt(planAmt(b,month))+(paid?" ✓ "+dmy(paid.date):"");
+    box.append(line);
+  }
+  const sum=document.createElement("div");
+  sum.textContent="Jami tushdi: "+fmt(parts.reduce((s,x)=>s+(x.paid?.amt||0),0));
+  box.append(sum);
+}
+const salaryLabel=(b,ym)=>b.salary ? dmy(dueDate(b,ym))+" · "+monthName(b.salary==="balance"?addMonths(ym,-1):ym)+" uchun" : "har oy "+b.day+"-kuni";
 const dayDiff = (a, b) => Math.round((new Date(a) - new Date(b)) / 864e5);
 // b.kind === "inc" — kutiladigan daromad (oylik, avans); aks holda — to'lov
 const isInc = b => b.kind === "inc";
@@ -1025,12 +1111,18 @@ window.payBill = id=>{
   if (v === null) return;
   const amt = num(v);
   if (!(amt>0)) return alert("Summa noto'g'ri.");
-  const date = ym === today.slice(0,7) ? today : dueDate(b, ym);
+  let date = ym === today.slice(0,7) ? today : dueDate(b, ym);
+  if (b.salary){
+    date=prompt("Pul tushgan sana (YYYY-MM-DD)",dueDate(b,ym));
+    if (date===null) return;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !date.startsWith(ym+"-") || +date.slice(8)<1 || +date.slice(8)>dim(ym) || date>today)
+      return alert("Tanlangan oyda bugundan kech bo‘lmagan haqiqiy sanani kiriting.");
+  }
   // O'tgan oy to'lovi: pul hozir harakatlangan bo'lsa, karta qoldig'iga ham ta'sir qiladi
   const now = {date:today, time:nowTime()}, bl = S.bal[b.card || "cash"];
   const at = bl && date < today && confirm(`Pul bugun ${inc ? "tushdimi" : "to'landimi"}?\n\nOK — bugun (qoldiq o'zgaradi)\nBekor — avvalroq (qoldiq o'zgarmaydi)`) ? {at:dtKey(now)} : {};
   if (inc){
-    const r = {id:uid(), date, time:nowTime(), amt, src:b.cat||"Ish haqi", card:b.card, note:b.name, bill:b.id, ...at};
+    const r = {id:uid(), date, time:nowTime(), amt, src:b.cat||"Ish haqi", card:b.card, note:b.salary ? b.name+" · "+salaryLabel(b,ym) : b.name, bill:b.id, ...at};
     S.inc.push(r); S.paid[b.id+"|"+ym] = r.id;
   } else {
     const e = {id:uid(), date, time:nowTime(), amt, cat:b.cat, card:b.card, note:b.name+" (oylik to'lov)", bill:b.id, ...at};
@@ -1050,6 +1142,14 @@ window.unpayBill = id=>{
 };
 window.delBill = id=>{
   const b = S.bills.find(x=>x.id===id);
+  if (b.salary){
+    if (!confirm("Avans va oylik rejalari birga olib tashlansinmi? Kiritilgan daromadlar saqlanadi.")) return;
+    for (const item of S.bills.filter(x=>x.salary)){
+      tomb(item.id);
+      for (const k of Object.keys(S.paid)) if (k.startsWith(item.id+"|")) delete S.paid[k];
+    }
+    S.bills=S.bills.filter(x=>!x.salary); save(); render(); return;
+  }
   if (!confirm(`"${b.name}" ro'yxatdan o'chirilsinmi? Oldin kiritilgan ${isInc(b)?"daromadlar":"xarajatlar"} qoladi.`)) return;
   S.bills = S.bills.filter(x=>x.id!==id); tomb(id); save(); render();
 };
@@ -1466,6 +1566,10 @@ function renderBills(){
   if (!$("bFrom").value) $("bFrom").value = today.slice(0,7);
   opts("bCat", (incKind ? srcs : allCats()).map(c=>`<option>${esc(c)}</option>`).join(""));
   opts("bCard", $("eCard").innerHTML);
+  opts("salaryCard",$("eCard").innerHTML);
+  if (!$("salaryMonth").value) $("salaryMonth").value=ym;
+  previewSalary();
+  renderSalary(ym);
   const activeIn = ym => S.bills.filter(b=>billActive(b, ym));
   const list = activeIn(ym).sort((a,b)=>isInc(b)-isInc(a) || a.day-b.day);   // avval daromadlar, keyin to'lovlar
   if (!list.length){ $("bills").innerHTML = S.bills.length ? `<tr class="empty"><td class="mut">Bu oyda takrorlanadigan to'lov yoki daromad yo'q.</td></tr>` : `<tr class="empty"><td class="mut">Hali hech narsa qo'shilmagan — har oy takrorlanadigan to'lovlar (kredit, ijara, internet) va daromadlarni (avans, oylik) qo'shing.</td></tr>`; $("billSum").textContent = ""; }
@@ -1474,14 +1578,14 @@ function renderBills(){
     $("bills").innerHTML = `<tr><th>Nomi</th><th class="n">Summa / holat</th><th></th></tr>` + list.map(b=>{
       const st = billStatus(b, ym), paid = st.k==="paid", inc = isInc(b);
       const col = st.k==="late" ? (inc ? "var(--amber)" : "var(--red)") : st.k==="soon" ? "var(--amber)" : paid ? "var(--green)" : "var(--mut)";
-      return `<tr><td><b>${inc?"💰 ":""}${esc(b.name)}</b><div class="mut">har oy ${b.day}-kuni${b.count ? ` · ${payNo(b,ym)}-to'lov (${b.from.slice(5)}.${b.from.slice(0,4)} – ${billEnd(b).slice(5)}.${billEnd(b).slice(0,4)})` : ""} · ${esc(b.cat)} · ${cardLabel(b.card)}${b.fine ? ` · <span style="color:var(--red)">penya ${fmt(b.fine)}/kun</span>` : ""}</div>${b.total ? (()=>{ const pd = billPaidSum(b), lf = billLeft(b), pc = Math.min(100, pd/b.total*100);
+      return `<tr><td><b>${inc?"💰 ":""}${esc(b.name)}</b><div class="mut">${salaryLabel(b,ym)}${b.count ? ` · ${payNo(b,ym)}-to'lov (${b.from.slice(5)}.${b.from.slice(0,4)} – ${billEnd(b).slice(5)}.${billEnd(b).slice(0,4)})` : ""} · ${esc(b.cat)} · ${cardLabel(b.card)}${b.fine ? ` · <span style="color:var(--red)">penya ${fmt(b.fine)}/kun</span>` : ""}</div>${b.total ? (()=>{ const pd = billPaidSum(b), lf = billLeft(b), pc = Math.min(100, pd/b.total*100);
           return `<div style="margin-top:4px;font-size:13px">${lf>0 ? `Qoldi: <b>${fmt(lf)}</b>` : `<b style="color:var(--green)">✅ To'liq to'landi</b>`} <span class="mut">· to'landi ${fmt(pd)} / ${fmt(b.total)}</span></div>
           <div style="background:var(--line);border-radius:4px;margin-top:3px;height:6px;max-width:320px"><div style="height:6px;border-radius:4px;width:${pc.toFixed(1)}%;background:var(--green)"></div></div>`; })() : ""}</td>
         <td class="n" style="white-space:nowrap;${inc?"color:var(--green)":""}">${inc?"+":""}${fmt(paid ? isPaid(b,ym).amt : planAmt(b,ym))}<div style="font-size:13px;color:${col}">${st.t}</div></td>
         <td style="white-space:nowrap;text-align:right">${paid ? `<button class="ghost" onclick="unpayBill('${b.id}')" title="Belgini bekor qilish">↩️</button>` : inc ? `<button onclick="payBill('${b.id}')">Tushdi</button>` : `<button onclick="payBill('${b.id}')" style="background:var(--btn-g);border-color:var(--btn-g)">To'landi</button>`}
           ${b.count && !inc ? `<button class="ghost" onclick="openSched('${b.id}')" title="To'lov jadvali">📋</button>` : ""}
           ${inc ? "" : `<button class="ghost" onclick="setBillTotal('${b.id}')" title="Umumiy summa (qarz) — qancha qolganini ko'rish uchun">🧾</button>`}
-          <button class="ghost" onclick="window.open(calLink(S.bills.find(x=>x.id==='${b.id}')),'_blank','noopener')" title="Google Kalendarga eslatma qo'shish">📅</button>
+          <button ${b.salary?"hidden":""} class="ghost" onclick="window.open(calLink(S.bills.find(x=>x.id==='${b.id}')),'_blank','noopener')" title="Google Kalendarga eslatma qo'shish">📅</button>
           <button class="x" onclick="delBill('${b.id}')" title="O'chirish">✕</button></td></tr>`;
     }).join("");
   }
@@ -2011,7 +2115,7 @@ function reportHtml(ym){
   // Oylik to'lovlar va daromadlar
   const bills = S.bills.filter(b=>billActive(b, ym)).sort((a,b)=>isInc(b)-isInc(a) || a.day-b.day);
   const billRows = bills.map(b=>{ const st = billStatus(b, ym), p = isPaid(b, ym);
-    return `<tr><td>${isInc(b)?"💰 ":""}${esc(b.name)}<div class="m">har oy ${b.day}-kuni${b.count ? ` · ${payNo(b,ym)}-to'lov` : ""}</div></td><td class="n">${fmt(p ? p.amt : planAmt(b,ym))}</td><td class="${st.k==="late" && !isInc(b) ? "r" : st.k==="paid" ? "g" : ""}">${esc(st.t)}</td></tr>`; });
+    return `<tr><td>${isInc(b)?"💰 ":""}${esc(b.name)}<div class="m">${salaryLabel(b,ym)}${b.count ? ` · ${payNo(b,ym)}-to'lov` : ""}</div></td><td class="n">${fmt(p ? p.amt : planAmt(b,ym))}</td><td class="${st.k==="late" && !isInc(b) ? "r" : st.k==="paid" ? "g" : ""}">${esc(st.t)}</td></tr>`; });
   const debts = S.bills.filter(b=>b.total && !isInc(b));
   const debtRows = debts.map(b=>`<tr><td>${esc(b.name)}</td><td class="n">${fmt(b.total)}</td><td class="n">${fmt(billPaidSum(b))}</td><td class="n"><b>${fmt(billLeft(b))}</b></td></tr>`);
   const odRows = S.debts.filter(d=>debtLeft(d)>0).map(d=>`<tr><td>${esc(d.name)}${d.note ? `<div class="m">${esc(d.note)}</div>` : ""}</td><td>${d.dir==="in" ? "Oldim" : "Berdim"}</td><td>${dmy(d.date)}</td><td>${d.due ? dmy(d.due) : "—"}</td><td class="n">${fmtC(d.amt, d.cur)}</td><td class="n"><b>${fmtC(debtLeft(d), d.cur)}</b>${d.cur && usdRate() ? `<div class="m">≈ ${fmt(Math.round(toSom(debtLeft(d), d.cur)))}</div>` : ""}</td></tr>`);
@@ -2149,7 +2253,50 @@ function recTable(rows, empty){
     rows.map(x=>`<tr><td style="white-space:nowrap">${dfmt(x)}</td><td>${x.inc?'<span style="color:var(--green)">Daromad</span>':"Xarajat"}</td><td>${esc(x.k)}</td><td>${esc(recCard(x.card))}</td><td>${esc(x.note||"")}</td>
       <td class="n" style="color:${x.inc?"var(--green)":"inherit"}">${x.inc?"+":"−"}${fmt(x.amt)}</td><td class="acts"><button class="ghost" onclick="editRec('${x.inc?"inc":"exp"}','${x.id}')" title="Tahrirlash">✏️</button><button class="x" onclick="askDel('${x.inc?"inc":"exp"}','${x.id}')" title="O'chirish">✕</button></td></tr>`).join("");
 }
-const SR_FILTERS = ["srPer","srType","srCat","srCard","srMin","srMax"], SR_PAGE = 50;
+const SR_FILTERS = ["srPer","srType","srCat","srCard","srMin","srMax"], SR_PAGE = 30;
+const compactRecords = matchMedia("(max-width:760px)");
+let monthShown = SR_PAGE, recordsMonth = "", monthRows = [], recScroll = 0;
+function displayRows(table, phone, rows, limit, empty){
+  const visible = rows.slice(0,limit);
+  $(table).innerHTML = compactRecords.matches ? "" : recTable(visible,empty);
+  const box = $(phone);
+  box.replaceChildren();
+  if (!compactRecords.matches) return;
+  if (!rows.length){ box.textContent = empty; return; }
+  // Kun natijasi sahifa chegarasidan keyingi yozuvlarni ham qamraydi.
+  const totals = new Map();
+  for (const x of rows) totals.set(x.date,(totals.get(x.date)||0)+(x.inc?x.amt:-x.amt));
+  const frag = document.createDocumentFragment();
+  let prev;
+  for (const x of visible){
+    if (prev!==x.date){
+      prev=x.date;
+      const h=document.createElement("h3"), v=r2(totals.get(prev));
+      h.textContent = prev===today ? "Bugun" : dayDiff(today,prev)===1 ? "Kecha" : dmy(prev);
+      const n=document.createElement("span");
+      n.textContent=(v>0?"+":"")+fmt(v);
+      h.append(n); frag.append(h);
+    }
+    const d=document.createElement("details"), kind=x.inc?"inc":"exp";
+    d.innerHTML=`<summary><span><b>${esc(x.k)}</b><br><small class="mut">${esc([x.time?.slice(0,5),recCard(x.card)].filter(Boolean).join(" · "))}</small></span><strong style="color:${x.inc?"var(--green)":"inherit"}">${x.inc?"+":"−"}${fmt(x.amt)} ‹</strong></summary>
+      <div class="mut">${x.inc?"Daromad":"Xarajat"} · ${esc(dfmt(x))}</div><p>${esc(x.note||"")}</p>
+      <button class="ghost">Tahrirlash</button> <button class="ghost">O‘chirish</button>`;
+    const [edit,del]=d.querySelectorAll("button");
+    edit.onclick=()=>window.editRec(kind,x.id);
+    del.onclick=()=>window.askDel(kind,x.id);
+    frag.append(d);
+  }
+  box.append(frag);
+}
+function showMonthRows(){
+  const left=monthRows.length-monthShown;
+  $("recordsTitle").textContent=dmy(recordsMonth)+" · "+monthRows.length+" ta yozuv";
+  displayRows("list","monthPhone",monthRows,monthShown,"Bu oyda hali yozuv yo‘q");
+  $("moreMonth").hidden=left<=0;
+  $("moreMonth").textContent="Yana "+Math.min(SR_PAGE,left)+" ta ko‘rsatish ("+left+" ta qoldi)";
+}
+$("moreMonth").onclick=()=>{monthShown+=SR_PAGE; showMonthRows();};
+compactRecords.addEventListener("change",()=>{showMonthRows();renderSearch();});
 let srShown = SR_PAGE;
 // Katta-kichik harf va tutuq belgisining turli ko'rinishlari (o' oʻ o‘ o`) farq qilmaydi
 const srNorm = t => String(t).toLowerCase().replace(/['`´ʻʼ‘’]/g, "").replace(/\u00a0/g, " ");
@@ -2184,11 +2331,13 @@ function renderSearch(){
   $("srFromBox").hidden = $("srToBox").hidden = $("srPer").value !== "range";
   const nf = SR_FILTERS.filter(id=>$(id).value).length, on = nf > 0 || !!$("srText").value.trim();
   $("srCnt").textContent = nf ? ` (${nf} ta tanlangan)` : "";
+  $("monthRecords").hidden=on;
+  $("searchPhone").hidden=!on;
   $("srClear").hidden = $("srSum").hidden = $("srList").hidden = !on;
   if (!on){ $("srNext").hidden = true; $("srList").innerHTML = $("srSum").innerHTML = ""; return; }
   const rows = searchRecs(), sum = inc => rows.filter(x=>x.inc===inc).reduce((s,x)=>s+x.amt, 0), e = sum(false), i = sum(true);
   $("srSum").innerHTML = rows.length ? `<b>${rows.length}</b> ta yozuv${e ? ` · xarajat <b>${fmt(e)}</b>` : ""}${i ? ` · daromad <b style="color:var(--green)">${fmt(i)}</b>` : ""}` : "";
-  $("srList").innerHTML = recTable(rows.slice(0, srShown), "Hech narsa topilmadi. So'zni qisqartiring yoki filtrlarni kamaytiring.");
+  displayRows("srList","searchPhone",rows,srShown, "Hech narsa topilmadi. So'zni qisqartiring yoki filtrlarni kamaytiring.");
   $("srNext").hidden = rows.length <= srShown;
   $("srNext").textContent = `Yana ko'rsatish (${rows.length - srShown} ta qoldi)`;
 }
@@ -2255,7 +2404,9 @@ function render(){
 
   $("byCat").innerHTML = catTable(cur, total);
   $("byCard").innerHTML = barTable(sumBy(cur,"card"), total, cardLabel);
-  $("list").innerHTML = recTable([...cur.map(asExp), ...curInc.map(asInc)].sort(newest), "Bu oyda hali yozuv yo'q");
+  if (recordsMonth!==ym){ recordsMonth=ym; monthShown=SR_PAGE; recScroll=0; srShown=SR_PAGE; }
+  monthRows=[...cur.map(asExp), ...curInc.map(asInc)].sort(newest);
+  showMonthRows();
   renderSearch();
   renderBills(); if (SCHED) renderSched();
   renderDebts(); renderRate(); renderBal(); renderForecast(); renderTpls();
