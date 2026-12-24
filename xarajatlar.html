@@ -445,6 +445,22 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
   #wealthSec summary{cursor:pointer;padding:10px 0;font-weight:600}
   #wealthSec details{margin:10px 0;border-top:1px solid var(--line)}
   #wealthSec h3{font-size:16px;margin:12px 0}
+  #wealthSec .navHead{gap:8px;padding:5px 0;margin-bottom:6px}
+  #wealthSec .navHead :is(h2,h3){margin:0;font-size:15px;line-height:1.25;text-transform:none;letter-spacing:normal;color:var(--ink)}
+  #wealthSec .navHead button{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:none;width:auto;min-height:32px;padding:0 10px;border-radius:9px;font-size:13px;font-weight:600;line-height:1;white-space:nowrap}
+  #wealthSec .navHead button::after{content:"";position:absolute;inset:-6px -3px}
+  #wealthSec .navHead svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  #wealthSec #nwRecord{color:var(--acc);background:transparent}
+  #wealthSec #nwRecord:hover{background:var(--blue)}
+  #wealthSec .navHead button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+  @media(max-width:480px){
+    #wealthSec{padding:12px}
+    #wealthSec .navHead :is(h2,h3){font-size:14px}
+    #wealthSec #nwRecord{width:36px;padding:0}
+    #nwRecord span{display:none}
+    #wealthSec .nwHero{padding:14px}
+    #wealthSec .nwCards article{padding:12px}
+  }
   .nwHero{background:linear-gradient(115deg,#123862,#126360);padding:18px;border-radius:16px;color:#fff}
   #nwNet{display:block;font-size:clamp(22px,5vw,32px);margin:4px 0 12px;font-variant-numeric:tabular-nums}
   .nwHero small{color:#dceff2}
@@ -666,7 +682,10 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
   </section>
 
   <section class="wide" data-tab="goal" id="wealthSec">
-    <div class="navHead"><h2>Aktivlar va investitsiyalar</h2><button id="nwNew">+ Aktiv</button></div>
+    <div class="navHead">
+      <h2>Aktivlar va investitsiyalar</h2>
+      <button id="nwNew" aria-label="Aktiv qo‘shish" title="Aktiv qo‘shish"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg>Aktiv</button>
+    </div>
     <div class="nwHero">
       <small id="nwLabel">Sof boylik</small><strong id="nwNet"></strong>
       <div class="nwPair"><span>Jami aktivlar<b id="nwGross"></b></span><span>Majburiyatlar<b id="nwLiability"></b></span></div>
@@ -697,7 +716,10 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
       <p class="mut">Bu yerda aktiv qiymati qayd etiladi. Hisobdan pul yechilmaydi. Xarid va sotuvdagi pul harakatini alohida hisobga oling. Omonat foizi oddiy usulda, yiliga 365 kun asosida taxmin qilinadi.</p>
     </details>
     <div class="nwCards" id="nwList"></div>
-    <div class="navHead"><h3>Oylar bo‘yicha sof boylik</h3><button class="ghost" id="nwRecord">Bugunni saqlash</button></div>
+    <div class="navHead">
+      <h3>Oylar bo‘yicha sof boylik</h3>
+      <button class="ghost" id="nwRecord" aria-label="Bugungi sof boylikni saqlash" title="Bugungi sof boylikni saqlash"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 2.5h10.5L17.5 7v10.5h-15V3Z M6 2.5v5h7v-5 M6 17.5V12h8v5.5"/></svg><span>Saqlash</span></button>
+    </div>
     <div class="mut">Har oyning oxirgi saqlangan holati. O‘tgan oylar qayta hisoblanmaydi.</div>
     <div id="nwTrend"></div>
   </section>
