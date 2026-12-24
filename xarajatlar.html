@@ -291,6 +291,12 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
   #salaryPlan:not(:empty){padding:14px;border-radius:14px;background:var(--field);border:1px solid var(--line)}
   #salaryPlan progress{width:100%;accent-color:var(--green)}
   #debtLog:empty{display:none}
+  #salaryNext{border-left:4px solid var(--green);background:var(--field);padding:12px 14px;border-radius:10px;overflow-wrap:anywhere}
+  #salaryNext strong{display:block;font-size:1.2rem;margin:4px 0}
+  #salarySettings{font-weight:600;color:var(--acc)}
+  #salaryBox[open] summary{margin-bottom:12px}
+  #salaryPlan select{max-width:100%;margin-top:10px}
+  #salaryPlan .ledgerLine:last-child{border:0}
 </style>
 </head>
 <body>
@@ -355,16 +361,17 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
 
   <section class="wide" id="billSec" data-tab="pay">
     <h2>⏰ Oylik to'lovlar va daromadlar</h2>
+    <div id="salaryNext" hidden></div>
     <div id="salaryPlan"></div>
     <details><summary>Hisob boshlanishi va oldingi to‘lovlar</summary>
       <div class="row"><div><label for="ledgerStart">Hisob boshlangan kun</label><input type="date" id="ledgerStart"></div><button id="startSave">Sanani saqlash</button></div>
       <div class="mut">Boshlanish oyida avval to‘langan doimiy hisoblarni belgilang. Yangi xarajat yozilmaydi, hisobdagi pul o‘zgarmaydi. Mavjud yozuvlar saqlanadi.</div>
       <div id="priorBills"></div>
     </details>
-    <details id="salaryBox"><summary>Avans va oylikni rejalash</summary>
+    <details id="salaryBox"><summary id="salarySettings">Avans va oylikni rejalash</summary>
       <p class="mut">Har oy 20-kuni ⅓ avans, keyingi oyning 7-kuni qoldiq. Dam olish kuniga to‘g‘ri kelsa, oldingi juma. Pul tushganda “Tushdi”ni bosing.</p>
       <div class="row">
-        <div><label for="salaryMonth">Birinchi ish oyi</label><input id="salaryMonth" type="month"></div>
+        <div><label for="salaryMonth" id="salaryFromLabel">Birinchi ish oyi</label><input id="salaryMonth" type="month"></div>
         <div><label for="salaryTotal">Bir oylik jami (so‘m)</label><input id="salaryTotal" class="money" inputmode="decimal"></div>
         <div><label for="salaryCard">Hisob</label><select id="salaryCard"></select></div>
       </div>
@@ -965,7 +972,69 @@ window.setBillTotal = id=>{
   b.u = Date.now(); save(); render();
 };
 // Oyning rejadagi summasi: bank jadvali bo'yicha alohida kiritilgan bo'lsa — o'sha, aks holda oylik summa
-const basePlan = (b, ym) => (b.plan && b.plan[ym] != null) ? b.plan[ym] : b.amt;
+// O‘zgarishlar ish oyi bilan belgilanadi. Qoldiq keyingi oyda tushadi.
+function salaryVersion(b,ym){
+  if(!b.salary || !b.changes) return b;
+  const work=b.salary==="balance"?addMonths(ym,-1):ym;
+  const key=Object.keys(b.changes).filter(k=>k<=work).sort().pop();
+  return b.changes[key] || b;
+}
+const basePlan = (b,ym) => b.plan?.[ym] ?? salaryVersion(b,ym).amt;
+const billAccount = (b,ym) => salaryVersion(b,ym).card || "";
+function salaryDefaultMonth(a){
+  const rest=S.bills.find(b=>b.salary==="balance");
+  let m=today.slice(0,7);
+  if(a.from>m) m=a.from;
+  if(rest && isPaid(rest,addMonths(m,1))) m=addMonths(m,1);
+  return m;
+}
+function fillSalaryForm(a){
+  const rest=S.bills.find(b=>b.salary==="balance"), m=$("salaryMonth").value;
+  if(!rest || !m || m<a.from) return;
+  $("salaryTotal").value=moneyStr(r2(basePlan(a,m)+basePlan(rest,addMonths(m,1))));
+  $("salaryCard").value=billAccount(a,m);
+  previewSalary();
+}
+$("salaryBox").ontoggle=()=>{
+  const a=S.bills.find(b=>b.salary==="advance");
+  if(!a || !$("salaryBox").open) return;
+  $("salaryMonth").value=salaryDefaultMonth(a);
+  fillSalaryForm(a);
+};
+function renderSalarySettings(){
+  const pair=S.bills.filter(b=>b.salary), a=pair.find(b=>b.salary==="advance");
+  const next=$("salaryNext");
+  next.hidden=!a;
+  $("salarySettings").textContent=a?"⚙ Ish haqi sozlamalari":"Avans va oylikni rejalash";
+  $("salaryFromLabel").textContent=a?"Qaysi ish oyidan boshlab?":"Birinchi ish oyi";
+  $("salaryMonth").min=a?(a.from>today.slice(0,7)?a.from:today.slice(0,7)):"";
+  $("addSalary").textContent=a?"O‘zgarishlarni saqlash":"Har oyga reja qo‘shish";
+  if(!a) return;
+  const now=today.slice(0,7), events=[];
+  for(const b of pair){
+    let m=b.from>now?b.from:now;
+    // Har bir tasdiqlangan tushum ko‘pi bilan bir oyni o‘tkazib yuboradi.
+    const limit=Object.keys(S.paid).length+2;
+    for(let i=0;i<limit;i++,m=addMonths(m,1)){
+      const date=dueDate(b,m);
+      if(date<today || isPaid(b,m) || planAmt(b,m)<=0) continue;
+      events.push({date,b,m}); break;
+    }
+  }
+  events.sort((x,y)=>x.date.localeCompare(y.date));
+  next.replaceChildren();
+  next.textContent="● Avtomatik reja faol · 20-kuni ⅓ avans · keyingi oyning 7-kuni qoldiq";
+  const e=events[0];
+  if(e){
+    const line=document.createElement("strong");
+    line.textContent="Keyingi tushum · "+dmy(e.date)+" · "+fmt(planAmt(e.b,e.m));
+    next.append(line);
+    const sub=document.createElement("span");
+    sub.className="mut";
+    sub.textContent=e.b.name+" · "+accLabel(billAccount(e.b,e.m))+" · Pul kelganda “Tushdi”ni bosing.";
+    next.append(sub);
+  }
+}
 let SCHED = null;                                   // ochiq turgan to'lov jadvali (bill id)
 window.openSched = id=>{ SCHED = id; renderSched(); reveal($("schedBox")); $("schedBox").scrollIntoView({behavior:"smooth", block:"start"}); };
 window.editPlan = (id, ym)=>{
@@ -1041,13 +1110,45 @@ function salaryParts(){
     {...common,from:addMonths(from,1),day:7,amt:r2(total-advance),name:"Oylik qoldig‘i",cat:"Ish haqi",salary:"balance"}];
 }
 function previewSalary(){
-  $("salaryPreview").textContent=salaryParts().map(b=>dmy(dueDate(b,b.from))+" · "+fmt(b.amt)).join(" + ");
+  const parts=salaryParts(), a=S.bills.find(b=>b.salary==="advance");
+  const paid=a && parts.length && isPaid(a,parts[0].from);
+  if(paid){
+    parts[1].amt=Math.max(0,r2(parts[1].amt+parts[0].amt-paid.amt));
+    parts[0].amt=paid.amt;
+  }
+  $("salaryPreview").textContent=parts.map((b,i)=>(paid&&!i?"Tushgan "+dmy(paid.date):dmy(dueDate(b,b.from)))+" · "+fmt(b.amt)).join(" + ");
 }
-$("salaryTotal").oninput=$("salaryMonth").oninput=previewSalary;
+$("salaryTotal").oninput=previewSalary;
+$("salaryMonth").onchange=()=>{
+  const a=S.bills.find(b=>b.salary==="advance");
+  if(a) fillSalaryForm(a); else previewSalary();
+};
 $("addSalary").onclick=()=>{
   const parts=salaryParts();
   if (!parts.length) return alert("Ish oyi va umumiy summani kiriting.");
-  if (S.bills.some(b=>b.salary)) return alert("Avans yoki oylik rejasi allaqachon bor. Avval mavjud rejani tekshiring.");
+  const pair=S.bills.filter(b=>b.salary);
+  if(pair.length){
+    const a=pair.find(b=>b.salary==="advance"), rest=pair.find(b=>b.salary==="balance");
+    if(pair.length!==2 || !a || !rest) return alert("Reja juftligini tekshiring. O‘zgarish saqlanmadi.");
+    const work=parts[0].from;
+    if(work<a.from || work<today.slice(0,7) || isPaid(rest,parts[1].from))
+      return alert("Joriy yoki kelgusi, hali yakunlanmagan ish oyini tanlang.");
+    if($("salaryCard").selectedIndex===-1) return alert("Hisobni tanlang.");
+    const actual=isPaid(a,work), total=r2(parts[0].amt+parts[1].amt);
+    if(actual && actual.amt>total) return alert("Jami maosh tushgan avansdan kam.");
+    const later=Object.keys(a.changes||{}).filter(k=>k>work).sort()[0];
+    if(!confirm(monthName(work)+" dan "+fmt(total)+" · "+accLabel(parts[0].card)+
+      (later?"\n"+monthName(later)+" dan keyingi sozlama saqlanadi.":"")+
+      "\nTasdiqlangan tushumlar o‘zgarmaydi. Saqlansinmi?")) return;
+    const u=Date.now();
+    for(const b of pair){
+      const p=parts.find(x=>x.salary===b.salary);
+      b.changes={...b.changes,[work]:{amt:p.amt,card:p.card}};
+      b.u=u;
+    }
+    $("salaryBox").open=false;
+    save();render();return;
+  }
   if (S.bills.some(b=>isInc(b)&&["Ish haqi","Avans"].includes(b.cat)) &&
       !confirm("Ish haqi yoki avans rejasi mavjud. Daromad prognozi ikki marta hisoblanishi mumkin. Alohida reja qo‘shilsinmi?")) return;
   S.bills.push(...parts.map(b=>({...b,id:uid()})));
@@ -1104,6 +1205,7 @@ function availableIncome(ym){
 }
 function renderSalary(ym){
   renderPrior(ym);
+  renderSalarySettings();
   const box=$("salaryPlan");
   box.replaceChildren();
   const parts=S.bills.filter(b=>b.salary).map(b=>{
@@ -1198,10 +1300,12 @@ window.payBill = id=>{
       return alert("Tanlangan oyda bugundan kech bo‘lmagan haqiqiy sanani kiriting.");
   }
   // O'tgan oy to'lovi: pul hozir harakatlangan bo'lsa, karta qoldig'iga ham ta'sir qiladi
-  const now = {date:today, time:nowTime()}, bl = S.bal[b.card || "cash"];
+  const account=billAccount(b,ym);
+  if(b.salary && account && !S.cards.some(c=>c.id===account)) return alert("Ish haqi sozlamalarida hisobni yangilang.");
+  const now = {date:today, time:nowTime()}, bl = S.bal[account || "cash"];
   const at = bl && date < today && confirm(`Pul bugun ${inc ? "tushdimi" : "to'landimi"}?\n\nOK — bugun (qoldiq o'zgaradi)\nBekor — avvalroq (qoldiq o'zgarmaydi)`) ? {at:dtKey(now)} : {};
   if (inc){
-    const r = {id:uid(), date, time:nowTime(), amt, src:b.cat||"Ish haqi", card:b.card, note:b.salary ? b.name+" · "+salaryLabel(b,ym) : b.name, bill:b.id, ...at};
+    const r = {id:uid(), date, time:nowTime(), amt, src:b.cat||"Ish haqi", card:account, note:b.salary ? b.name+" · "+salaryLabel(b,ym) : b.name, bill:b.id, ...at};
     S.inc.push(r); S.paid[b.id+"|"+ym] = r.id;
   } else {
     const e = {id:uid(), date, time:nowTime(), amt, cat:b.cat, card:b.card, note:b.name+" (oylik to'lov)", bill:b.id, ...at};
@@ -1693,7 +1797,7 @@ function renderBills(){
     $("bills").innerHTML = `<tr><th>Nomi</th><th class="n">Summa / holat</th><th></th></tr>` + list.map(b=>{
       const st = billStatus(b, ym), paid = st.k==="paid", inc = isInc(b);
       const col = st.k==="late" ? (inc ? "var(--amber)" : "var(--red)") : st.k==="soon" ? "var(--amber)" : paid ? "var(--green)" : "var(--mut)";
-      return `<tr><td><b>${inc?"💰 ":""}${esc(b.name)}</b><div class="mut">${salaryLabel(b,ym)}${b.count ? ` · ${payNo(b,ym)}-to'lov (${b.from.slice(5)}.${b.from.slice(0,4)} – ${billEnd(b).slice(5)}.${billEnd(b).slice(0,4)})` : ""} · ${esc(b.cat)} · ${cardLabel(b.card)}${b.fine ? ` · <span style="color:var(--red)">penya ${fmt(b.fine)}/kun</span>` : ""}</div>${b.total ? (()=>{ const pd = billPaidSum(b), lf = billLeft(b), pc = Math.min(100, pd/b.total*100);
+      return `<tr><td><b>${inc?"💰 ":""}${esc(b.name)}</b><div class="mut">${salaryLabel(b,ym)}${b.count ? ` · ${payNo(b,ym)}-to'lov (${b.from.slice(5)}.${b.from.slice(0,4)} – ${billEnd(b).slice(5)}.${billEnd(b).slice(0,4)})` : ""} · ${esc(b.cat)} · ${cardLabel(billAccount(b,ym))}${b.fine ? ` · <span style="color:var(--red)">penya ${fmt(b.fine)}/kun</span>` : ""}</div>${b.total ? (()=>{ const pd = billPaidSum(b), lf = billLeft(b), pc = Math.min(100, pd/b.total*100);
           return `<div style="margin-top:4px;font-size:13px">${lf>0 ? `Qoldi: <b>${fmt(lf)}</b>` : `<b style="color:var(--green)">✅ To'liq to'landi</b>`} <span class="mut">· to'landi ${fmt(pd)} / ${fmt(b.total)}</span></div>
           <div style="background:var(--line);border-radius:4px;margin-top:3px;height:6px;max-width:320px"><div style="height:6px;border-radius:4px;width:${pc.toFixed(1)}%;background:var(--green)"></div></div>`; })() : ""}</td>
         <td class="n" style="white-space:nowrap;${inc?"color:var(--green)":""}">${inc?"+":""}${fmt(paid ? isPaid(b,ym).amt : planAmt(b,ym))}<div style="font-size:13px;color:${col}">${st.t}</div></td>
