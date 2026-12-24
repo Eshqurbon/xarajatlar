@@ -429,6 +429,16 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
     #analytics .aLine{font-size:14px}
     #analytics .aHead input{font-size:16px}
   }
+  #fxBox{border:1px solid var(--line);border-radius:14px;padding:12px;margin:12px 0;overflow-wrap:anywhere}
+  #fxBox summary{cursor:pointer;font-weight:650;padding:6px 0}
+  #fxBox details{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}
+  #fxBox [hidden]{display:none!important}
+  #fxBox button{min-height:42px}
+  #fxBox .row{margin-top:10px}
+  #fxBox .row>*{min-width:0}
+  #fxTotal{font-size:21px;font-weight:700;color:var(--acc)}
+  #fxStatus{margin:8px 0}
+  @media(max-width:600px){#fxBox .row{grid-template-columns:minmax(0,1fr)}#fxBox input,#fxBox select{font-size:16px}}
 </style>
 </head>
 <body>
@@ -520,6 +530,34 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
   <section class="wide" id="balSec" data-tab="home">
     <div class="bal-h"><h2>💳 Qoldiqlar</h2><button class="ghost" id="mvBtn">⇄ O'tkazma</button></div>
     <div id="bals"></div>
+    <div id="fxBox">
+      <div class="navHead"><h2>Valyuta hisoblari</h2><button class="ghost" id="fxNew">+ Hisob</button></div>
+      <div id="fxTotal"></div><div id="fxSummary" class="mut"></div>
+      <div id="fxAccounts"></div>
+      <details id="fxForm"><summary>Ayirboshlash va valyuta operatsiyalari</summary>
+        <div class="row">
+          <div><label for="fxKind">Operatsiya</label><select id="fxKind"><option value="move">Ayirboshlash / o‘tkazma</option><option value="exp">Xarajat</option><option value="inc">Daromad</option></select></div>
+          <div><label for="fxFrom" id="fxFromTitle">Qayerdan</label><select id="fxFrom"></select></div>
+          <div id="fxToBox"><label for="fxTo">Qayerga</label><select id="fxTo"></select></div>
+          <div><label for="fxAmount" id="fxAmountTitle">Summa</label><input id="fxAmount" class="money" inputmode="decimal"></div>
+          <div id="fxReceivedBox"><label id="fxReceivedTitle" for="fxReceived">Tushgan summa</label><input id="fxReceived" class="money" inputmode="decimal"></div>
+          <div id="fxCatBox"><label for="fxCategory">Kategoriya</label><select id="fxCategory"></select></div>
+          <div id="fxSourceBox"><label for="fxSource">Manba</label><input id="fxSource" list="srcList"></div>
+          <div id="fxNoteBox"><label for="fxNote">Izoh</label><input id="fxNote"></div>
+        </div>
+        <p class="mut" id="fxPreview"></p>
+        <button id="fxSave">Saqlash</button> <button class="ghost" id="fxCancel">Bekor qilish</button>
+      </details>
+      <details id="fxSettings"><summary>Kurslar · Markaziy bank</summary>
+        <label><input id="fxAuto" type="checkbox" style="width:auto"> Har kuni ilova ochilganda kurslarni avtomatik olish</label>
+        <p class="mut">Yangilash joriy USD kursini ham almashtiradi. Markaziy bankka hisob ma’lumotlari yuborilmaydi.</p>
+        <button class="ghost" id="fxFetch">Kurslarni yangilash</button>
+        <div role="status" id="fxStatus"></div><div id="fxRates"></div>
+        <div class="row"><div><label for="fxCode">Valyuta</label><select id="fxCode"></select></div>
+        <div><label for="fxManual">1 birlik uchun so‘m</label><input id="fxManual" inputmode="decimal"></div>
+        <button class="ghost" id="fxSet">Kursni saqlash</button></div>
+      </details>
+    </div>
   </section>
 
   <section class="wide" id="billSec" data-tab="pay">
@@ -683,9 +721,11 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
   </section>
 
   <section data-tab="set">
-    <h2>Kartalar</h2>
+    <h2>Kartalar va naqd valyuta</h2>
     <div class="row">
-      <div><label for="cName">Karta nomi</label><input id="cName" placeholder="masalan Uzcard ish haqi"></div>
+      <div><label for="cType">Hisob turi</label><select id="cType"><option value="card">Karta</option><option value="cash">Naqd valyuta</option></select></div>
+      <div><label for="cCurrency">Valyuta</label><select id="cCurrency"></select></div>
+      <div><label for="cName">Hisob nomi</label><input id="cName" placeholder="masalan Uzcard ish haqi"></div>
       <div><label for="cNum">Karta raqami</label><input id="cNum" inputmode="numeric" maxlength="19" placeholder="8600 •••• •••• 1234"></div>
       <div><button id="addCard">Qo'shish</button></div>
     </div>
@@ -1022,6 +1062,7 @@ function endEdit(kind){
 }
 window.editRec = (kind, id)=>{
   const r = S[kind].find(x=>x.id===id), f = FORM[kind]; if (!r) return;
+  if(r.fx){editFx(kind,r);return;}
   EDIT[kind] = id;
   $(f.date).value = r.date; $(f.amt).value = moneyStr(r.amt); $(f.k).value = r[f.key]; $(f.card).value = r.card || ""; $(f.note).value = r.note || "";
   $(f.btn).textContent = "Yangilash"; $(f.cancel).hidden = false;
@@ -1096,14 +1137,23 @@ $("cNum").addEventListener("input", e=>{
   if (d.length > 4) e.target.value = "•••• " + d.slice(-4);
 });
 $("addCard").onclick = ()=>{
+  const currency=$("cCurrency").value||"UZS";
+  if($("cType").value==="cash"){
+    if(currency==="UZS"||S.cards.some(c=>c.cash&&c.currency===currency)) return alert("Bu valyuta uchun naqd hisob mavjud.");
+    S.cards.push({id:uid(),cash:true,currency,name:$("cName").value.trim()||"Naqd",last4:""});
+    $("cName").value=$("cNum").value="";
+    save();render();mobileJump("home","balSec");return;
+  }
   const last4 = $("cNum").value.replace(/\D/g,"").slice(-4);
   const name = $("cName").value.trim() || "Karta";
   if (last4.length !== 4) return alert("Karta raqamining kamida oxirgi 4 ta raqamini kiriting.");
-  S.cards.push({id:uid(), name, last4});
+  S.cards.push({id:uid(), name, last4, currency});
   $("cName").value = $("cNum").value = "";
   save(); render();
+  if(currency!=="UZS")mobileJump("home","fxBox");
 };
 window.delCard = id=>{
+  if(fxCurrency(id)!=="UZS" && (accBal(id)||S.moves.some(m=>m.from===id||m.to===id)||[...S.inc,...S.exp].some(x=>x.card===id))) return alert("Bu valyuta hisobida qoldiq yoki operatsiyalar bor. Hisob saqlandi.");
   if (!confirm("Karta o'chirilsinmi? Uning xarajatlari 'Kartasiz' bo'lib qoladi.")) return;
   S.cards = S.cards.filter(c=>c.id!==id); tomb(id); delete S.bal[id]; [...S.exp, ...S.inc, ...S.tpls, ...(S.bills||[])].forEach(x=>{if(x.card===id){x.card="";x.nb=1}}); save(); render();
 };
@@ -1390,6 +1440,7 @@ $("addOps").onclick=()=>openMobile("Operatsiya qo‘shish",[
     if(EDIT.inc) return alert("Avval daromad tahririni yakunlang yoki bekor qiling.");
     showTab("home");$("iAmt").closest("section").scrollIntoView({block:"start"});$("iAmt").focus();
   }],
+  ["Valyuta","Ayirboshlash va to‘lov",()=>{$("fxForm").open=true;mobileJump("home","fxBox");}],
   ["O‘tkazma","Hisoblar orasida",()=>$("mvBtn").click()],
   ["Jamg‘arma","Maqsadni tanlash",()=>mobileJump("goal",S.goals.length?"goals":"goalSec")],
   ["Qarz berdim","Hisobdan chiqim",()=>mobileDebt("out")],
@@ -1401,6 +1452,7 @@ $("moreOps").onclick=()=>openMobile("Menyu",[
   ["Maqsadlar","Jamg‘armalar",()=>mobileJump("goal","goalSec")],
   ["Hisoblar","Kartalar va naqd",()=>mobileJump("home","balSec")],
   ["Sozlamalar","Kategoriyalar va PIN",()=>mobileJump("set")],
+  ["Valyuta","Hisoblar va kurslar",()=>mobileJump("home","fxBox")],
   ["Analitika","Davrlarni solishtirish",()=>mobileJump("chart","analytics")],
   ["Kalendar","Kunlik reja",()=>mobileJump("chart","calendar")],
   ["Himoya","Savat va zaxiralar",()=>mobileJump("set","safety")],
@@ -1549,7 +1601,7 @@ function renderPrior(ym){
 }
 function availableIncome(ym){
   const used=new Set(S.bills.filter(isInc).map(x=>S.paid[x.id+"|"+ym]));
-  return S.inc.filter(x=>x.date.startsWith(ym)&&!used.has(x.id));
+  return S.inc.filter(x=>!x.fx&&x.date.startsWith(ym)&&!used.has(x.id));
 }
 function renderSalary(ym){
   renderPrior(ym);
@@ -1631,7 +1683,7 @@ window.payBill = id=>{
   if(b.salary && availableIncome(ym).some(x=>x.src===b.cat) &&
     !confirm("Shu oyda mos daromad bor. Mavjud tushumni bog‘lash uchun Bekor tugmasini bosib, ish haqi bo‘limiga o‘ting. OK faqat alohida yangi tushum uchun.")) return;
   const linked = new Set(Object.values(S.paid));
-  const cand = !b.salary && (inc ? S.inc : S.exp).filter(x=>x.date.startsWith(ym) && !linked.has(x.id) && (inc ? x.src : x.cat)===b.cat)
+  const cand = !b.salary && (inc ? S.inc : S.exp).filter(x=>!x.fx&&x.date.startsWith(ym) && !linked.has(x.id) && (inc ? x.src : x.cat)===b.cat)
     .sort((x,y)=>Math.abs(x.amt-b.amt)-Math.abs(y.amt-b.amt))[0];
   if (cand && confirm(`Bu oyda ${cand.date.slice(8)}.${cand.date.slice(5,7)} da "${b.cat}" bo'yicha ${fmt(cand.amt)} allaqachon kiritilgan${cand.note?` (${cand.note})`:""}.\n\nOK — shu yozuvni "${b.name}" ga bog'lash\nBekor — yangi yozuv qo'shish`)){
     S.paid[b.id+"|"+ym] = cand.id; save(); render(); return;
@@ -1716,7 +1768,7 @@ function mixTxt(list){
 window.setRate = async ()=>{
   const r = await askMoney({title:"1 dollar necha so'm?", amt:usdRate(), hint:"Bank yoki ayirboshlash shoxobchasidagi bugungi kursni yozing.", check: r=>r.amt >= 100 ? "" : "Kursni so'mda kiriting, masalan 12 000."});
   if (!r) return false;
-  S.usd = {rate:r.amt, date:today, u:Date.now()};
+  fxStore("USD",r.amt,today,"Qo‘lda");
   save(); render(); return true;
 };
 function renderRate(){
@@ -1818,20 +1870,191 @@ function renderGoals(){
 // moves: {id, date, time, from, to, amt, fee, feeId} — o'z hisoblari orasidagi o'tkazma ("" — naqd)
 if (!S.bal) S.bal = {};
 if (!S.moves) S.moves = [];
-const accLabel = id => { if (!id) return "Naqd"; const c = S.cards.find(c=>c.id===id); return c ? `${c.name} •••• ${c.last4}` : "O'chirilgan karta"; };
+const fxCodes=["USD","EUR","RUB","GBP","CNY","KZT","TRY","AED","KRW","JPY","CHF","CAD","AUD","UZS"];
+const fxCurrency=id=>S.cards.find(c=>c.id===id)?.currency||"UZS";
+const somCards=()=>S.cards.filter(c=>!c.currency||c.currency==="UZS");
+const fxMoney=(v,code)=>code==="UZS"?fmt(v):fmt(v).replace(/ so'm$/," "+code);
+const fxQuote=code=>code==="USD"?S.usd:S.rates?.[code];
+const fxRate=code=>code==="UZS"?1:fxQuote(code)?.rate||0;
+const accLabel=id=>{
+  if(!id) return "Naqd";
+  const c=S.cards.find(c=>c.id===id);
+  return c?c.name+(c.cash?"":" •••• "+c.last4)+(c.currency&&c.currency!=="UZS"?" · "+c.currency:""):"O‘chirilgan karta";
+};
+const fxMoveLabel=m=>m.fromCode?fxMoney(m.amt,m.fromCode)+" → "+fxMoney(m.received,m.toCode):fmt(m.amt);
+let fxBusy=false,fxEditing=null;
+function fxStore(code,rate,date,source,diff){
+  if(!fxCodes.includes(code)||code==="UZS"||!Number.isFinite(rate)||rate<=0) return;
+  const old=fxQuote(code);
+  const item={rate,date,source,u:Date.now(),diff:diff??(old?rate-old.rate:null)};
+  if(code==="USD") S.usd=item;
+  else { S.rates=S.rates||{}; S.rates[code]=item; }
+}
+function parseCbu(rows){
+  if(!Array.isArray(rows)) throw Error();
+  const out=[];
+  for(const row of rows){
+    if(!fxCodes.includes(row.Ccy)||row.Ccy==="UZS"||!(Number(row.Nominal)>0)) continue;
+    const rate=Number(row.Rate)/Number(row.Nominal);
+    const date=String(row.Date).split(".").reverse().join("-");
+    if(!Number.isFinite(rate)||rate<=0||!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    out.push({code:row.Ccy,rate,date,diff:row.Diff!=null&&Number.isFinite(+row.Diff)?+row.Diff/Number(row.Nominal):null});
+  }
+  if(!out.some(x=>x.code==="USD")||!out.some(x=>x.code==="EUR")) throw Error();
+  return out;
+}
+async function fetchRates(auto=false){
+  if(fxBusy||!navigator.onLine){if(!navigator.onLine)$("fxStatus").textContent="Oflayn · saqlangan kurslar ishlatilmoqda.";return;}
+  if(auto&&(!$("fxAuto").checked||localStorage.getItem("xarajat_rate_day")===today)) return;
+  fxBusy=true;$("fxFetch").disabled=true;
+  $("fxStatus").textContent="Kurslar olinmoqda…";
+  const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),12000);
+  const before=changeNo;
+  try{
+    const res=await fetch("https://cbu.uz/uz/arkhiv-kursov-valyut/json/",{credentials:"omit",referrerPolicy:"no-referrer",cache:"no-store",signal:controller.signal});
+    if(!res.ok) throw Error();
+    const rows=parseCbu(await res.json());
+    if(before!==changeNo || (auto&&!$("fxAuto").checked)){ $("fxStatus").textContent="Ma’lumotlar o‘zgardi. Kurslarni yana yangilang.";return; }
+    for(const x of rows) if(!fxQuote(x.code)?.date||fxQuote(x.code).date<=x.date)
+      fxStore(x.code,x.rate,x.date,"MB",x.diff);
+    save();render();
+    localStorage.setItem("xarajat_rate_day",today);
+    $("fxStatus").textContent="Markaziy bank kurslari tekshirildi · "+dmy(today);
+  }catch{ $("fxStatus").textContent="Kurslar yangilanmadi. Internetni tekshiring yoki kursni qo‘lda kiriting."; }
+  finally{clearTimeout(timeout);fxBusy=false;$("fxFetch").disabled=false;}
+}
+$("fxAuto").checked=localStorage.getItem("xarajat_rate_auto")==="1";
+$("fxAuto").onchange=()=>{localStorage.setItem("xarajat_rate_auto",$("fxAuto").checked?"1":"0"); if($("fxAuto").checked) fetchRates();};
+$("fxFetch").onclick=()=>fetchRates();
+$("fxSet").onclick=()=>{
+  const code=$("fxCode").value, rate=Number($("fxManual").value.replace(/\s/g,"").replace(",","."));
+  if(!(rate>0&&Number.isFinite(rate)))return alert("Musbat kurs kiriting.");
+  fxStore(code,rate,today,"Qo‘lda");$("fxManual").value="";save();render();
+  $("fxStatus").textContent=code+" kursi saqlandi.";
+};
+$("cType").onchange=()=>{
+  const cash=$("cType").value==="cash";
+  $("cNum").disabled=cash;
+  if(cash&&$("cCurrency").value==="UZS")$("cCurrency").value="USD";
+};
+$("fxNew").onclick=()=>{showTab("set");$("cType").closest("section").scrollIntoView({block:"start"});};
+const codeOptions=fxCodes.filter(c=>c!=="UZS").map(c=>`<option>${c}</option>`).join("");
+$("cCurrency").innerHTML="<option>UZS</option>"+codeOptions;
+$("fxCode").innerHTML=codeOptions;
+function fxValues(){
+  const kind=$("fxKind").value,from=$("fxFrom").value,to=$("fxTo").value;
+  const a=fxCurrency(from),b=fxCurrency(to),amt=num($("fxAmount").value);
+  const rate=fxRate(a),other=fxRate(b);
+  return {kind,from,to,a,b,amt,rate,other,move:kind==="move"};
+}
+function fxPreview(reset=false){
+  const {kind,a,b,amt,rate,other,move}=fxValues();
+  $("fxToBox").hidden=!move;
+  $("fxFromTitle").textContent=move?"Qayerdan":"Hisob";
+  $("fxSave").disabled=!move&&a==="UZS";
+  $("fxAmountTitle").textContent="Summa · "+a;
+  $("fxReceivedBox").hidden=move&&a===b;
+  $("fxReceivedTitle").textContent=move?"Amalda tushgan · "+b:"So‘m ekvivalenti · UZS";
+  $("fxCatBox").hidden=kind!=="exp";$("fxSourceBox").hidden=kind!=="inc";$("fxNoteBox").hidden=move;
+  if(reset) $("fxReceived").value=amt>0&&rate&&(!move||other)?moneyStr(r2(amt*rate/(move?other:1))):"";
+  const v=num($("fxReceived").value);
+  $("fxPreview").textContent=move&&a===b?"Bir valyutadagi o‘tkazma. Ikkala hisob summasi bir xil o‘zgaradi.":
+    (amt>0&&v>0?"1 "+a+" ≈ "+(v/amt).toLocaleString("ru-RU",{maximumFractionDigits:8})+" "+(move?b:"UZS")+". ":"")+"Bank amalda qo‘llagan summani tekshiring. Operatsiya qiymati keyingi kurslar bilan o‘zgarmaydi.";
+}
+function fxFill(id,accounts){
+  const el=$(id),v=el.value;
+  el.innerHTML=accounts.map(a=>`<option value="${esc(a)}">${esc(accLabel(a))}</option>`).join("");
+  if(accounts.includes(v)) el.value=v;
+}
+function fxSelectors(){
+  const foreign=S.cards.filter(c=>c.currency&&c.currency!=="UZS").map(c=>c.id);
+  const accounts=["",...S.cards.map(c=>c.id)];
+  fxFill("fxFrom",$("fxKind").value==="move"?accounts:foreign);
+  fxFill("fxTo",accounts);
+  if($("fxFrom").value===$("fxTo").value&&foreign.length)$("fxTo").value=foreign[0];
+  const old=$("fxCategory").value;
+  $("fxCategory").innerHTML=allCats().map(c=>`<option>${esc(c)}</option>`).join("");
+  if(allCats().includes(old))$("fxCategory").value=old;
+  fxPreview();
+}
+$("fxKind").onchange=()=>{fxSelectors();fxPreview(true);};
+$("fxFrom").onchange=$("fxTo").onchange=$("fxAmount").oninput=()=>fxPreview(true);
+$("fxReceived").oninput=()=>fxPreview();
+function editFx(kind,x){
+  fxEditing=x;
+  $("fxKind").value=kind;$("fxKind").disabled=true;
+  fxSelectors();$("fxFrom").value=x.card;
+  $("fxAmount").value=moneyStr(x.fx.amount);$("fxReceived").value=moneyStr(x.amt);
+  $(kind==="exp"?"fxCategory":"fxSource").value=x.cat||x.src;
+  $("fxNote").value=x.note||"";$("fxSave").textContent="Yangilash";
+  $("fxForm").open=true;fxPreview();mobileJump("home","fxBox");
+}
+function clearFx(){
+  fxEditing=null;$("fxKind").disabled=false;$("fxSave").textContent="Saqlash";
+  for(const id of ["fxAmount","fxReceived","fxSource","fxNote"])$(id).value="";
+  fxPreview();
+}
+$("fxCancel").onclick=()=>{clearFx();$("fxForm").open=false;};
+$("fxSave").onclick=()=>{
+  const {kind,from,to,a,b,amt,move}=fxValues();
+  const received=move&&a===b?amt:num($("fxReceived").value);
+  if(!move&&a==="UZS")return alert("Avval valyuta hisobini qo‘shing.");
+  if(move&&from===to)return alert("Ikki xil hisobni tanlang.");
+  if(![amt,received].every(x=>x>0&&Number.isFinite(x)))return alert("Ikkala summani tekshiring.");
+  if(accBal(from)===null||(move&&accBal(to)===null))return alert("Avval hisoblarning boshlang‘ich qoldig‘ini kiriting. Pul bo‘lmasa 0 kiriting.");
+  if(fxEditing&&!S[kind].includes(fxEditing))return alert("Yozuv o‘zgardi. Qayta oching.");
+  const base={id:uid(),date:today,time:nowTime(),u:Date.now()};
+  if(!fxEditing && kind!=="inc" && amt>accBal(from) && !confirm("Summa mavjud qoldiqdan katta. Hisob manfiy bo‘ladi. Davom etilsinmi?"))return;
+  if(move){
+    if(!confirm(accLabel(from)+" · "+fxMoney(amt,a)+" → "+accLabel(to)+" · "+fxMoney(received,b)+"?"))return;
+    S.moves.push({...base,from,to,amt,received,fromCode:a,toCode:b});
+  }else{
+    const fields={card:from,amt:received,fx:{code:a,amount:amt,rate:received/amt},note:$("fxNote").value.trim(),
+      ...(kind==="exp"?{cat:$("fxCategory").value}:{src:$("fxSource").value.trim()||"Boshqa"})};
+    if(fxEditing)Object.assign(fxEditing,fields,{u:Date.now()});else S[kind].push({...base,...fields});
+  }
+  clearFx();save();render();toast("✓ Operatsiya saqlandi");
+};
+function renderFx(){
+  fxSelectors();
+  const foreign=S.cards.filter(c=>c.currency&&c.currency!=="UZS");
+  const accounts=[...S.cards.map(c=>c.id),""].filter(a=>S.bal[a||"cash"]);
+  let total=0,delta=0,hasDelta=false;
+  const missing=new Set();
+  for(const id of accounts){
+    const code=fxCurrency(id),v=accBal(id),rate=fxRate(code),q=fxQuote(code);
+    if(!rate&&v)missing.add(code);
+    total+=v*rate;
+    if(q?.diff!=null&&v){delta+=v*q.diff;hasDelta=true;}
+  }
+  $("fxTotal").textContent=accounts.length?(missing.size?"Qisman ≈ ":"Jami ≈ ")+fmt(total):"";
+  $("fxSummary").textContent=(missing.size?"Kurs kerak: "+[...missing].join(", ")+". ":"")+
+    (hasDelta?"Kurs ta’siri ≈ "+(delta>0?"+":"")+fmt(delta)+". ":"")+
+    "Kurs ta’siri joriy miqdorning oldingi kursga nisbatan bahosidir. Faqat qoldig‘i kiritilgan hisoblar. Kunlik limitga faqat UZS hisoblari kiradi.";
+  $("fxAccounts").innerHTML=foreign.map(c=>{
+    const v=accBal(c.id),rate=fxRate(c.currency),quote=fxQuote(c.currency);
+    const stamp=quote?" · "+esc(dmy(quote.date))+(quote.date<today?" (saqlangan kurs)":""):" · kurs kiriting";
+    return `<div class="ledgerLine"><span>${esc(accLabel(c.id))}<br><b>${v===null?"Qoldiq kiritilmagan":fxMoney(v,c.currency)}</b> ${v!==null&&rate?"≈ "+fmt(v*rate):""}<small class="mut">${stamp}</small></span><button class="ghost" onclick="setBal('${c.id}')">${v===null?"Kiritish":"Tuzatish"}</button></div>`;
+  }).join("");
+  $("fxRates").innerHTML=fxCodes.filter(c=>c!=="UZS"&&fxQuote(c)).map(c=>{
+    const q=fxQuote(c);
+    return `<div class="ledgerLine"><span>1 ${c} · ${esc(q.source||"Qo‘lda")} · ${esc(dmy(q.date))}</span><b>${q.rate.toLocaleString("ru-RU",{maximumFractionDigits:8})} UZS</b></div>`;
+  }).join("");
+}
 // at — pul amalda boshqa kuni harakatlangan yozuvlar uchun (masalan o'tgan oy to'lovi bugun to'landi)
 const afterKey = x => x.at || dtKey(x);
 function accBal(acc){
   const b = S.bal[acc || "cash"]; if (!b) return null;
   const from = b.date + " " + b.time;
-  const mine = x => (x.card||"") === acc && !(x.nb && !acc) && afterKey(x) > from;     // nb — o'chirilgan kartaning yozuvi, naqdga kirmaydi
+  const after=x=>afterKey(x)>from || (afterKey(x)===from && x.u>b.u && (x.fromCode||x.fx));
+  const mine = x => (x.card||"") === acc && !(x.nb && !acc) && after(x);     // nb — o'chirilgan kartaning yozuvi, naqdga kirmaydi
   const sum = (l, f) => l.reduce((s,x)=>s + (mine(x) ? f(x) : 0), 0);
   const dirOf = new Map(S.debts.map(d=>[d.id, d.dir]));
-  let v = b.amt + sum(S.inc, x=>x.amt) - sum(S.exp, x=>x.amt)
+  let v = b.amt + sum(S.inc, x=>x.fx?.amount??x.amt) - sum(S.exp, x=>x.fx?.amount??x.amt)
     + sum(S.debts, d=>d.dir==="in" ? somFlow(d) : -somFlow(d))
     + sum(S.debtPays, p=>dirOf.get(p.debt)==="in" ? -somFlow(p) : somFlow(p))
     - sum(S.contrib, c=>c.init ? 0 : somFlow(c));
-  S.moves.forEach(m=>{ if (dtKey(m) > from) v += (m.to===acc ? m.amt : 0) - (m.from===acc ? m.amt : 0); });
+  S.moves.forEach(m=>{ if (after(m)) v += (m.to===acc ? (m.received??m.amt) : 0) - (m.from===acc ? m.amt : 0); });
   return Math.round(v*100)/100;
 }
 // Summa (va kerak bo'lsa karta) so'raydigan oyna. check(r) xato matnini qaytarsa — oyna yopilmaydi
@@ -1840,7 +2063,7 @@ let akAuto = null;
 const akSomUi = ()=>{ $("akSomBox").hidden = !$("ask").dataset.cur || $("akFrom").value === "-"; };
 function askMoney({title, hint="", amt=0, from, to, fee=false, ok="Saqlash", check, cur=""}){
   if (askDone) askDone(null);
-  const accs = [["","Naqd"], ...S.cards.map(c=>[c.id, accLabel(c.id)])];
+  const accs = [["","Naqd"], ...somCards().map(c=>[c.id, accLabel(c.id)])];
   const fill = (id, o)=>{ $(id+"Box").hidden = !o; if (!o) return;
     $(id+"Lbl").textContent = o.label;
     $(id).innerHTML = [...accs, ...(o.extra||[])].map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join("");
@@ -1868,6 +2091,13 @@ $("ask").onclick = e=>{ if (e.target === $("ask") && askDone) askDone(null); };
 $("ask").addEventListener("keydown", e=>{ if (e.key === "Escape" && askDone) askDone(null); else if (e.key === "Enter" && e.target.tagName === "INPUT"){ e.preventDefault(); $("akOk").click(); } });
 window.setBal = async acc=>{
   const cur = accBal(acc);
+  if(fxCurrency(acc)!=="UZS"){
+    const raw=prompt(accLabel(acc)+" · joriy qoldiq ("+fxCurrency(acc)+")",cur??0);
+    if(raw===null)return;
+    const amount=Number(raw.trim().replace(/\s/g,"").replace(",","."));
+    if(!raw.trim()||!Number.isFinite(amount)||amount<0)return alert("Qoldiqni tekshiring.");
+    S.bal[acc]={amt:r2(amount),date:today,time:nowTime(),u:Date.now()};save();render();return;
+  }
   const r = await askMoney({title:`${accLabel(acc)} — hozirgi qoldiq`, amt:Math.max(0, cur||0),
     hint: acc ? "Bank ilovasida hozir ko'rinib turgan summani yozing." : "Qo'lingizda hozir bor naqd pulni yozing.",
     check: r=>r.amt >= 0 ? "" : "Summani kiriting (pul bo'lmasa — 0)."});
@@ -1876,9 +2106,11 @@ window.setBal = async acc=>{
   save(); render();
 };
 $("mvBtn").onclick = async ()=>{
-  if (!S.cards.length) return alert("O'tkazma uchun avval Sozlama bo'limida karta qo'shing.");
+  const cards=somCards();
+  if(!cards.length && S.cards.length){$("fxForm").open=true;mobileJump("home","fxBox");return;}
+  if (!cards.length) return alert("O'tkazma uchun avval Sozlama bo'limida karta qo'shing.");
   const r = await askMoney({title:"⇄ O'z hisoblarim orasida o'tkazma", hint:"Naqd yechish uchun \"Qayerga\" da Naqd ni tanlang.", fee:true, ok:"O'tkazish",
-    from:{label:"Qayerdan", value:S.cards[0].id}, to:{label:"Qayerga", value:S.cards[1] ? S.cards[1].id : ""},
+    from:{label:"Qayerdan", value:cards[0].id}, to:{label:"Qayerga", value:cards[1] ? cards[1].id : ""},
     check: r=>!(r.amt>0) ? "Summani kiriting." : r.from===r.to ? "Ikki xil hisobni tanlang." : ""});
   if (!r) return;
   const m = {id:uid(), date:today, time:nowTime(), from:r.from, to:r.to, amt:r.amt};
@@ -1887,7 +2119,7 @@ $("mvBtn").onclick = async ()=>{
     S.exp.push({id:m.feeId, date:m.date, time:m.time, amt:r.fee, cat:"Boshqa", card:r.from, note:"O'tkazma komissiyasi"});
   }
   S.moves.push(m); save(); render();
-  toast(`✓ ${fmt(m.amt)} · ${esc(accLabel(m.from))} → ${esc(accLabel(m.to))}`, ()=>dropMove(m.id));
+  toast(`✓ ${fxMoveLabel(m)} · ${esc(accLabel(m.from))} → ${esc(accLabel(m.to))}`, ()=>dropMove(m.id));
 };
 function dropMove(id){
   const m = S.moves.find(x=>x.id===id); if (!m) return;
@@ -1896,19 +2128,20 @@ function dropMove(id){
 }
 window.delMove = id=>{
   const m = S.moves.find(x=>x.id===id);
-  if (m && confirm(`${fmt(m.amt)} o'tkazma o'chirilsinmi?${m.fee ? " Komissiya xarajati ham o'chadi." : ""}`)) dropMove(id);
+  if (m && confirm(`${fxMoveLabel(m)} o'tkazma o'chirilsinmi?${m.fee ? " Komissiya xarajati ham o'chadi." : ""}`)) dropMove(id);
 };
 function renderBal(){
-  const accs = [...S.cards.map(c=>c.id), ""], known = accs.filter(a=>S.bal[a || "cash"]);
+  renderFx();
+  const accs = [...somCards().map(c=>c.id), ""], known = accs.filter(a=>S.bal[a || "cash"]);
   const tot = known.reduce((s,a)=>s+accBal(a), 0), col = v => v < 0 ? "color:var(--red)" : "";
   const tiles = accs.map(a=>{ const v = accBal(a), b = S.bal[a || "cash"];
     return `<div class="bs-t"><div class="bs-l">${a ? "💳" : "💵"} ${esc(accLabel(a))}</div>`
       + (v === null ? `<div class="bs-s">Qoldiq kiritilmagan</div><button onclick="setBal('${a}')">Kiritish</button>`
         : `<div class="bs-v" style="${col(v)}">${fmt(v)}</div><div class="bs-s">${dmy(b.date)} dan hisoblanmoqda</div><button class="ghost" onclick="setBal('${a}')">Tuzatish</button>`) + `</div>`; });
-  if (known.length > 1) tiles.unshift(`<div class="bs-t"><div class="bs-l">Jami pulim</div><div class="bs-v" style="${col(tot) || "color:var(--green)"}">${fmt(tot)}</div><div class="bs-s">${known.length} ta hisob</div></div>`);
+  if (known.length > 1) tiles.unshift(`<div class="bs-t"><div class="bs-l">UZS hisoblari</div><div class="bs-v" style="${col(tot) || "color:var(--green)"}">${fmt(tot)}</div><div class="bs-s">${known.length} ta hisob</div></div>`);
   const mv = [...S.moves].sort((a,b)=>dtKey(b).localeCompare(dtKey(a))), wasOpen = $("mvList") && $("mvList").open;
   $("bals").innerHTML = `<div class="bs-tiles">${tiles.join("")}</div>`
-    + (mv.length ? `<details id="mvList"${wasOpen ? " open" : ""}><summary class="mut" style="cursor:pointer">O'tkazmalar (${mv.length})</summary>${mv.slice(0,30).map(m=>`<div class="mv"><span>${esc(accLabel(m.from))} → ${esc(accLabel(m.to))}<div class="mut">${dfmt(m)}${m.fee ? ` · komissiya ${fmt(m.fee)}` : ""}</div></span><span>${fmt(m.amt)}<button class="x" onclick="delMove('${m.id}')" title="O'chirish">✕</button></span></div>`).join("")}</details>` : "")
+    + (mv.length ? `<details id="mvList"${wasOpen ? " open" : ""}><summary class="mut" style="cursor:pointer">O'tkazmalar (${mv.length})</summary>${mv.slice(0,30).map(m=>`<div class="mv"><span>${esc(accLabel(m.from))} → ${esc(accLabel(m.to))}<div class="mut">${dfmt(m)}${m.fee ? ` · komissiya ${fmt(m.fee)}` : ""}</div></span><span>${fxMoveLabel(m)}<button class="x" onclick="delMove('${m.id}')" title="O'chirish">✕</button></span></div>`).join("")}</details>` : "")
     + `<div class="mut" style="margin-top:6px">Kartasi tanlanmagan yozuvlar naqd puldan hisoblanadi. Qoldiq bankdagidan farq qilib qolsa, "Tuzatish" bilan haqiqiy summani yozing.</div>`;
 }
 
@@ -2215,9 +2448,9 @@ $("csv").onchange = async e=>{
   alert(`${ne} ta xarajat` + (ni ? ` va ${ni} ta daromad` : "") + " import qilindi.");
 };
 $("exportCsv").onclick = ()=>{
-  const cardName = id => { const c=S.cards.find(c=>c.id===id); return c?`${c.name} *${c.last4}`:""; };
+  const cardName = id => { const c=S.cards.find(c=>c.id===id); return c?accLabel(id):""; };
   const all = [...S.exp.map(x=>({...x, t:"Xarajat", k:x.cat, s:-x.amt})), ...S.inc.map(x=>({...x, t:"Daromad", k:x.src, s:x.amt}))].sort((a,b)=>dtKey(a).localeCompare(dtKey(b)));
-  const rows = [["Sana","Tur","Summa","Kategoriya / manba","Karta","Izoh"], ...all.map(x=>[dfmt(x),x.t,String(x.s).replace(".",","),x.k,cardName(x.card),x.note])];
+  const rows = [["Sana","Tur","Summa","Kategoriya / manba","Karta","Izoh"], ...all.map(x=>[dfmt(x),x.t,String(x.s).replace(".",","),x.k,cardName(x.card),fxNoteText(x)])];
   const csv = "\uFEFF" + rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(";")).join("\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
@@ -2345,6 +2578,10 @@ $("restoreFile").onchange = async e=>{
 function validBackup(j){
   const d=j?.data;
   if(j?.app!=="xarajatlar" || (j.version!=null&&j.version!==1) || !Array.isArray(d?.exp)||!Array.isArray(d.cards)) return false;
+  if(!d.cards.every(c=>c&&(!c.currency||fxCodes.includes(c.currency))))return false;
+  if(![d.exp,d.inc||[]].every(rows=>Array.isArray(rows)&&rows.every(x=>x&&(!x.fx||(fxCodes.includes(x.fx.code)&&Number.isFinite(x.fx.amount)&&x.fx.amount>0)))))return false;
+  if(d.rates&&Object.entries(d.rates).some(([code,q])=>!fxCodes.includes(code)||!Number.isFinite(q?.rate)||q.rate<=0||typeof q.date!=="string"))return false;
+  if(d.moves&&(!Array.isArray(d.moves)||d.moves.some(m=>m?.fromCode&&(!fxCodes.includes(m.fromCode)||!fxCodes.includes(m.toCode)||!(m.received>0&&Number.isFinite(m.received))))))return false;
   const lists=["exp","inc","cards","bills","goals","contrib","debts","debtPays","moves","tpls"];
   if(!lists.every(k=>d[k]===undefined || (Array.isArray(d[k]) && d[k].every(r=>r&&typeof r.id==="string"&&/^[a-zA-Z0-9_-]+$/.test(r.id))))) return false;
   if(!["exp","inc","debts","debtPays","moves","contrib"].every(k=>(d[k]||[]).every(x=>/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&Number.isFinite(x.amt)))) return false;
@@ -2515,6 +2752,10 @@ function mergeData(L, R, localWins){
   const cids = new Set(out.cards.map(c=>c.id));
   [...out.exp, ...out.inc, ...out.tpls, ...out.bills].forEach(x=>{ if (x.card && !cids.has(x.card)){ x.card = ""; x.nb = 1; } });
   out.moves = byId(L.moves||[], R.moves||[]);
+  out.rates={...(L.rates||{})};
+  for(const [code,q] of Object.entries(R.rates||{})){
+    if(fxCodes.includes(code)&&(!out.rates[code]||q.u>out.rates[code].u))out.rates[code]=q;
+  }
   out.usd = [L.usd, R.usd].filter(Boolean).sort((a,b)=>(b.u||0)-(a.u||0))[0] || null;      // oxirgi kiritilgan kurs
   out.bal = {...(L.bal||{})};                                 // har bir hisob uchun oxirgi kiritilgan qoldiq ustun
   Object.entries(R.bal||{}).forEach(([k,v])=>{ if (!out.bal[k] || v.u >= out.bal[k].u) out.bal[k] = v; });
@@ -2809,7 +3050,7 @@ let rsz; window.addEventListener("resize", ()=>{ clearTimeout(rsz); rsz = setTim
 // ===== Oylik hisobot (PDF) =====
 const monthName = ym => `${OYLAR_TO[+ym.slice(5,7)-1]} ${ym.slice(0,4)}`;
 function reportHtml(ym){
-  const cardName = id => { const c = S.cards.find(c=>c.id===id); return c ? `${c.name} •••• ${c.last4}` : "Kartasiz / naqd"; };
+  const cardName = id => { const c = S.cards.find(c=>c.id===id); return c ? accLabel(id) : "Kartasiz / naqd"; };
   const exp = S.exp.filter(x=>x.date.startsWith(ym)), inc = S.inc.filter(x=>x.date.startsWith(ym));
   const tE = exp.reduce((s,x)=>s+x.amt,0), tI = inc.reduce((s,x)=>s+x.amt,0), bal = tI - tE;
   const pk = addMonths(ym, -1), prevE = S.exp.filter(x=>x.date.startsWith(pk)).reduce((s,x)=>s+x.amt,0);
@@ -2833,12 +3074,12 @@ function reportHtml(ym){
   const debts = S.bills.filter(b=>b.total && !isInc(b));
   const debtRows = debts.map(b=>`<tr><td>${esc(b.name)}</td><td class="n">${fmt(b.total)}</td><td class="n">${fmt(billPaidSum(b))}</td><td class="n"><b>${fmt(billLeft(b))}</b></td></tr>`);
   const odRows = S.debts.filter(d=>debtLeft(d)>0).map(d=>`<tr><td>${esc(d.name)}${d.note ? `<div class="m">${esc(d.note)}</div>` : ""}</td><td>${d.dir==="in" ? "Oldim" : "Berdim"}</td><td>${dmy(d.date)}</td><td>${d.due ? dmy(d.due) : "—"}</td><td class="n">${fmtC(d.amt, d.cur)}</td><td class="n"><b>${fmtC(debtLeft(d), d.cur)}</b>${d.cur && usdRate() ? `<div class="m">≈ ${fmt(Math.round(toSom(debtLeft(d), d.cur)))}</div>` : ""}</td></tr>`);
-  const balRows = [...S.cards.map(c=>c.id), ""].filter(a=>S.bal[a || "cash"]).map(a=>`<tr><td>${esc(accLabel(a))}</td><td class="n"><b>${fmt(accBal(a))}</b></td></tr>`);
+  const balRows = [...S.cards.map(c=>c.id), ""].filter(a=>S.bal[a || "cash"]).map(a=>`<tr><td>${esc(accLabel(a))}</td><td class="n"><b>${fxMoney(accBal(a),fxCurrency(a))}</b></td></tr>`);
   const goalRows = S.goals.map(g=>{ const sv = goalSaved(g.id);
     return `<tr><td>${esc(g.name)}${bar(sv,g.target,"#2f6fed")}</td><td class="n">${fmtC(sv, g.cur)}${g.cur && usdRate() ? `<div class="m">≈ ${fmt(Math.round(toSom(sv, g.cur)))}</div>` : ""}</td><td class="n">${fmtC(g.target, g.cur)}</td><td class="n">${pct(sv,g.target)}</td></tr>`; });
   // Barcha yozuvlar
   const recs = [...exp.map(x=>({...x, inc:false, k:x.cat})), ...inc.map(x=>({...x, inc:true, k:x.src}))].sort((a,b)=>dtKey(a).localeCompare(dtKey(b)));
-  const recRows = recs.map(x=>`<tr><td style="white-space:nowrap">${dfmt(x)}</td><td>${x.inc ? "Daromad" : "Xarajat"}</td><td>${esc(x.k)}</td><td>${esc(cardName(x.card))}</td><td>${esc(x.note||"")}</td><td class="n ${x.inc?"g":""}" style="white-space:nowrap">${x.inc?"+":"−"}${fmt(x.amt)}</td></tr>`);
+  const recRows = recs.map(x=>`<tr><td style="white-space:nowrap">${dfmt(x)}</td><td>${x.inc ? "Daromad" : "Xarajat"}</td><td>${esc(x.k)}</td><td>${esc(cardName(x.card))}</td><td>${esc(fxNoteText(x)||"")}</td><td class="n ${x.inc?"g":""}" style="white-space:nowrap">${x.inc?"+":"−"}${fmt(x.amt)}</td></tr>`);
   const now = new Date(Date.now() - new Date().getTimezoneOffset()*6e4).toISOString();
   return `<!DOCTYPE html><html lang="uz"><head><meta charset="UTF-8"><title>Hisobot-${ym}</title><style>
     @page{size:A4;margin:14mm 12mm}
@@ -2914,7 +3155,7 @@ function forecast(){
   const bills = act.filter(b=>!isInc(b)), incs = act.filter(b=>isInc(b) && dueDate(b, ym) >= today);
   const debts = S.debts.filter(d=>d.dir==="in" && d.due && d.due <= ym+"-31" && debtLeft(d) > 0);
   const toPay = plan(bills), toGet = plan(incs), toDebt = debts.reduce((s,d)=>s+toSom(debtLeft(d), d.cur), 0);
-  const accs = [...S.cards.map(c=>c.id), ""], known = accs.filter(a=>S.bal[a || "cash"]);
+  const accs = [...somCards().map(c=>c.id), ""], known = accs.filter(a=>S.bal[a || "cash"]);
   const have = known.length ? known.reduce((s,a)=>s+accBal(a), 0) : null;
   const free = have === null ? null : have + toGet - toPay - toDebt;                  // majburiy to'lovlardan keyin qoladigan pul
   const budFree = S.budget ? S.budget - spent - toPay : null;
@@ -2957,14 +3198,16 @@ function cyclePlan(f){
   const required=sum(reserve);
   const free=f.have===null||missing?null:r2(f.have-required);
   // Bugun ishlatilgan kundalik pulni bir marta qo‘shib, kun boshidagi limitni tiklaymiz.
-  const cashCap=free===null?null:(free+f.variableToday)/days;
+  const fxToday=analysisSum(S.exp.filter(x=>x.fx&&x.date===today&&!x.bill));
+  const cashCap=free===null?null:(free+f.variableToday-fxToday)/days;
   const budgetCap=f.budFree===null?null:(f.budFree+f.variableToday)/f.daysLeft;
   const byBudget=budgetCap!==null && (cashCap===null || budgetCap<cashCap);
   const cap=missing?null:byBudget?budgetCap:cashCap;
   const limit=cap===null?null:Math.max(0,Math.floor(cap));
-  const left=limit===null?null:r2(limit-f.variableToday);
+  const applied=byBudget?f.variableToday:r2(f.variableToday-fxToday);
+  const left=limit===null?null:r2(limit-applied);
   const runway=free===null||!f.rate?null:Math.floor(Math.max(0,free)/f.rate);
-  return {next,until,days,week,weekTotal:sum(week),late,required,free,missing,limit,left,byBudget,runway,reserve,sameDay,incomeFirst,cashCap,budgetCap};
+  return {applied,next,until,days,week,weekTotal:sum(week),late,required,free,missing,limit,left,byBudget,runway,reserve,sameDay,incomeFirst,cashCap,budgetCap};
 }
 $("incomeFirst").onchange=()=>{
   const date=nextSalary()?.date;
@@ -2988,9 +3231,9 @@ function renderCycle(f){
   $("cycleLeft").textContent=p.left===null?"Limit aniqlanmadi":p.left<0?fmt(-p.left)+" oshdi":fmt(p.left)+" qoldi";
   $("cycleLeft").style.color=p.left<0?"var(--red)":"var(--ink)";
   const bar=$("cycleBar");
-  bar.hidden=p.limit===null;bar.max=Math.max(1,p.limit||0);bar.value=f.variableToday;
+  bar.hidden=p.limit===null;bar.max=Math.max(1,p.limit||0);bar.value=p.applied;
   bar.classList.toggle("over",p.left<0);
-  $("cycleUse").textContent="Bugun rejadan tashqari "+fmt(f.variableToday)+(p.limit===null?"":" · limit "+fmt(p.limit));
+  $("cycleUse").textContent=(p.byBudget?"Bugun rejadan tashqari ":"Bugun UZS hisoblaridan ")+fmt(p.applied)+(p.limit===null?"":" · limit "+fmt(p.limit));
   const tips=[];
   if(p.limit===0){
     if(p.byBudget) tips.push("Limit 0 so‘m. Oylik byudjetda kundalik sarf uchun mablag‘ qolmadi.");
@@ -3026,6 +3269,7 @@ function renderCycle(f){
     "Muddati o‘tgan va "+dmy(p.until)+(p.incomeFirst?" sanasidan oldingi":" sanasini ham qo‘shgan holdagi")+" to‘lovlar "+(p.missing?"kurs kiritilmaguncha noma’lum":fmt(p.required))+".",
     ...[["Qoldiq bo‘yicha",p.cashCap],["Byudjet bo‘yicha",p.budgetCap]].filter(([,v])=>v!==null).map(([label,v])=>label+" kunlik chegara "+fmt(Math.max(0,Math.floor(v)))+"."),
     ...p.reserve.map(x=>dmy(x.date)+" · "+x.name+" · "+(x.usd?fmtC(x.raw,"usd"):fmt(x.amt))),
+    "Kunlik pul chegarasiga faqat so‘m hisoblari kiradi. Byudjetga chet valyutadagi xarajatlar ham so‘m ekvivalentida kiradi.",
     "Qoldiqdan majburiyatlarni ayirib, bugungi rejadan tashqari sarfni qayta qo‘shamiz va "+p.days+" kunga bo‘lamiz. Tushum kuni pul kelguncha kamida bir kun hisoblanadi.",
     f.budFree!==null?"Oylik byudjet bo‘yicha qolgan "+f.daysLeft+" kunlik chegara ham qo‘llanadi. "+(p.byBudget?"Byudjet chegarasi tanlandi.":""):"",
     "Yirik xaridlar limitga kiradi. Kamida 5 ta xarajat bo‘lsa, medianadan 5 baravardan katta va jami kundalik sarfning 10% dan ko‘p xaridlar sarf sur’atidan chiqariladi."
@@ -3061,7 +3305,7 @@ function calendarModel(ym,period,trend,f){
     const title=x.debt?(plus?"Qaytardi":"Qaytardim"):(plus?"Qarz oldim":"Qarz berdim");
     add(x.date,"debt",title+" · "+d.name,(plus?1:-1)*somFlow(x),x.card==="-"?"USD":accLabel(x.card),false,x.cur?(plus?"+":"−")+fmtC(x.amt,x.cur):"");
   }
-  for(const x of S.moves) if(onMonth(x)) add(x.date,"other","O‘tkazma",0,accLabel(x.from)+" → "+accLabel(x.to),false,fmt(x.amt));
+  for(const x of S.moves) if(onMonth(x)) add(x.date,"other","O‘tkazma",0,accLabel(x.from)+" → "+accLabel(x.to),false,fxMoveLabel(x));
   const goals=new Map(S.goals.map(g=>[g.id,g.name]));
   for(const x of S.contrib) if(onMonth(x)&&!x.init) add(x.date,"other",goals.get(x.goal)||"Jamg‘arma",-somFlow(x),"Jamg‘arma",false,x.cur?fmtC(-x.amt,x.cur):"");
   const months=new Set([ym]);
@@ -3176,7 +3420,7 @@ $("calTrend").onchange=()=>renderCalendar(forecast());
 function renderPhoneHome(f){
   const current=$("month").value===f.ym;
   $("mobileOverview").hidden=!current;
-  $("cashTitle").textContent=f.unknown?"Qoldig‘i kiritilgan hisoblar":"Jami mavjud pul";
+  $("cashTitle").textContent=S.cards.some(c=>fxCurrency(c.id)!=="UZS")?"UZS hisoblaridagi pul":f.unknown?"Qoldig‘i kiritilgan hisoblar":"Jami mavjud pul";
   $("cashNow").textContent=f.have===null?"Qoldiq kiriting":fmt(f.have);
   $("todaySpent").textContent=fmt(S.exp.reduce((s,x)=>x.date===today?s+x.amt:s,0));
   renderCycle(f);
@@ -3225,9 +3469,10 @@ function renderForecast(){
 }
 
 // ===== Yozuvlar jadvali va qidiruv =====
-const asExp = x => ({...x, inc:false, k:x.cat}), asInc = x => ({...x, inc:true, k:x.src});
+const fxNoteText=x=>x.fx?[fxMoney(x.fx.amount,x.fx.code),x.note].filter(Boolean).join(" · "):x.note;
+const asExp = x => ({...x,note:fxNoteText(x),inc:false,k:x.cat}), asInc = x => ({...x,note:fxNoteText(x),inc:true,k:x.src});
 const newest = (a,b) => dtKey(b).localeCompare(dtKey(a));
-const recCard = id => { const c = S.cards.find(c=>c.id===id); return c ? `${c.name} •••• ${c.last4}` : "Kartasiz / naqd"; };
+const recCard = id => { const c = S.cards.find(c=>c.id===id); return c ? accLabel(id) : "Kartasiz / naqd"; };
 function recTable(rows, empty){
   if (!rows.length) return `<tr class="empty"><td class="mut">${empty}</td></tr>`;
   return `<tr><th>Sana</th><th>Tur</th><th>Kategoriya / manba</th><th>Karta</th><th>Izoh</th><th class="n">Summa</th><th></th></tr>` +
@@ -3467,8 +3712,8 @@ function render(){
   renderChart();
   renderCatChart();
   const ym = $("month").value;
-  const cardLabel = id => { const c=S.cards.find(c=>c.id===id); return c?`${c.name} •••• ${c.last4}`:"Kartasiz / naqd"; };
-  $("cards").innerHTML = S.cards.length ? S.cards.map(c=>`<span class="chip">${esc(c.name)} •••• ${c.last4}<button class="x" onclick="delCard('${c.id}')">✕</button></span>`).join("") : `<div class="mut">Hali karta qo'shilmagan</div>`;
+  const cardLabel = id => { const c=S.cards.find(c=>c.id===id); return c?accLabel(id):"Kartasiz / naqd"; };
+  $("cards").innerHTML = S.cards.length ? S.cards.map(c=>`<span class="chip">${esc(accLabel(c.id))}<button class="x" onclick="delCard('${c.id}')">✕</button></span>`).join("") : `<div class="mut">Hali karta qo'shilmagan</div>`;
   const selCat = $("eCat").value;
   $("eCat").innerHTML = allCats().map(c=>`<option>${esc(c)}</option>`).join("");
   if (allCats().includes(selCat)) $("eCat").value = selCat;
@@ -3476,7 +3721,7 @@ function render(){
   $("cats").innerHTML = `<tr><th>Kategoriya</th><th class="n">Oylik limit</th><th></th></tr>` +
     S.cats.map((c,i)=>`<tr><td title="${esc(c.kw.join(", "))}">${esc(c.name)}</td><td class="n">${limInput(c.name)}</td><td><button class="x" onclick="delCat(${i})">✕</button></td></tr>`).join("") +
     `<tr><td>Boshqa</td><td class="n">${limInput("Boshqa")}</td><td></td></tr>`;
-  const cardOpts = `<option value="">Kartasiz / naqd</option>` + S.cards.map(c=>`<option value="${c.id}">${esc(c.name)} •••• ${c.last4}</option>`).join("");
+  const cardOpts = `<option value="">Kartasiz / naqd</option>` + somCards().map(c=>`<option value="${c.id}">${esc(c.name)} •••• ${c.last4}</option>`).join("");
   for (const id of ["eCard","iCard","dbCard"]){ const v = $(id).value; $(id).innerHTML = (id === "dbCard" && $("dbCur").value ? USD_KEEP : "") + cardOpts; if ([...$(id).options].some(o=>o.value===v)) $(id).value = v; }
   const srcs = [...new Set([...INC_SRC, ...S.inc.map(x=>x.src)])];
   $("srcList").innerHTML = srcs.map(s=>`<option value="${esc(s)}">`).join("");
@@ -3535,6 +3780,7 @@ if(localStorage.getItem("xarajat_v1")){snapshot();renderSafety();}
 function rollDay(){
   const old = today, t = localDay(); if (t === old) return;
   today = t;
+  refreshFxOnline();
   if(localStorage.getItem("xarajat_v1")) snapshot();
   ["eDate","iDate","dbDate","qaDate"].forEach(id=>{ if ($(id).value === old) $(id).value = t; });
   if ($("month").value === old.slice(0,7)) $("month").value = t.slice(0,7);
@@ -3573,7 +3819,7 @@ function padErr(msg){
   const k = $("lock").querySelector(".lk"); k.classList.remove("shake"); void k.offsetWidth; k.classList.add("shake");
   if (navigator.vibrate) navigator.vibrate(120);
 }
-function padHide(){ $("lock").classList.remove("on"); document.documentElement.classList.remove("locked"); PAD.resolve = null; }
+function padHide(){ $("lock").classList.remove("on"); document.documentElement.classList.remove("locked"); PAD.resolve = null; refreshFxOnline(); }
 function padKey(k){
   if (!PAD.resolve || PAD.busy) return;
   if (k === "del") PAD.buf = PAD.buf.slice(0,-1);
@@ -3728,6 +3974,12 @@ document.addEventListener("visibilitychange", ()=>{
   else if (pinData() && hiddenAt && Date.now() - hiddenAt > 60000) lockApp();
 });
 if (pinData()) lockApp();
+function refreshFxOnline(){
+  if(!document.hidden && !document.documentElement.classList.contains("locked")) fetchRates(true);
+}
+window.addEventListener("online",refreshFxOnline);
+document.addEventListener("visibilitychange",refreshFxOnline);
+if($("fxAuto").checked) refreshFxOnline();
 </script>
 </body>
 </html>
