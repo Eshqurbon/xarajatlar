@@ -482,6 +482,192 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
     #nwEditor input,#nwEditor select{font-size:16px}
     .nwPair{font-size:14px}
   }
+  /* v1.9 · umumiy ko‘rinish */
+  :root{--bg:#f3f5f9;--ink:#18223a;--mut:#5d6980;--line:#e1e6ee;--field:#fafbfd;--soft:#f5f7fb;--btn:#4354cf;--acc:#394ac1;--blue:#edf0ff;--blue-b:#d9defb;--green:#087957;--red:#c33b47;--btn-g:#087957;--radius:16px;--rail:206px;--shadow:0 2px 4px #24335305}
+  html.dark{--bg:#0e1421;--ink:#eef2fa;--mut:#a1aec5;--line:#2a354a;--field:#1a2437;--card:#151e2e;--soft:#1b263b;--btn:#505ede;--acc:#a9b5ff;--blue:#273155;--blue-b:#37477c;--green:#54dfb2;--red:#ff919a;--shadow:none}
+  body{font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+  :is(button,input,select,summary,a):focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+  button,input,select{border-radius:10px;padding:8px 11px;min-width:0;max-width:100%}
+  button{font-size:13px;font-weight:600;transition:background .14s,transform .14s,box-shadow .14s}
+  button:hover{filter:brightness(1.05)}
+  button:active{transform:scale(.975)}
+  button.ghost{background:var(--soft)}
+  button.ghost:hover{background:var(--blue);color:var(--acc)}
+  .uiIcon{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+  h2,#wealthSec .navHead h2{font-size:16px;line-height:1.3;letter-spacing:-.025em;text-transform:none;color:var(--ink);font-weight:650}
+  h2 .uiIcon{margin-right:8px;color:var(--acc);vertical-align:-4px}
+  main{max-width:1220px;grid-template-columns:repeat(2,minmax(0,1fr));padding:16px 24px 40px;gap:14px}
+  main>section,main .kpi{min-width:0;border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;overflow-wrap:anywhere}
+  main>[hidden],#mobileOverview[hidden],#latestHome[hidden],#tplHome[hidden],#cycle[hidden]{display:none!important}
+  main .row>*{min-width:0}
+  .mut,label,small,.bs-s{font-size:12.5px}
+  main .bs-v{font-size:17px}
+  .bs-t,.goal,.loan,.nwCards article{border-radius:13px}
+  .navHead h2{margin:0}
+  .row{gap:9px}
+  table{font-size:13px}
+  td,th{padding:9px 6px}
+  tr:hover td{background:var(--soft)}
+  #sideNav,header{background:var(--card)}
+  .brand{display:flex;align-items:center;gap:9px;font-weight:750;font-size:21px;letter-spacing:-.05em}
+  .brand svg{width:32px;height:32px}
+  #sideNav{position:fixed;left:0;top:0;bottom:0;width:var(--rail);border-right:1px solid var(--line);padding:20px 12px;overflow-y:auto;z-index:40}
+  #sideNav .brand{padding:0 10px 20px}
+  #sideNav button{width:100%;display:flex;gap:11px;align-items:center;border:none;background:transparent;color:var(--mut);font-size:14px;text-align:left;min-height:42px;margin:2px 0;font-weight:500}
+  #sideNav button:hover{background:var(--soft);color:var(--ink)}
+  #sideNav button.on{background:var(--blue);color:var(--acc);font-weight:650}
+  #sideNav .sideLabel{display:block;font-size:11px;font-weight:650;color:var(--mut);letter-spacing:.09em;text-transform:uppercase;margin:21px 11px 7px}
+  #sideNav #sideAdd{background:var(--btn);color:white;justify-content:center;font-weight:650;margin-top:18px}
+  header{gap:12px;align-items:center;padding:12px 24px;border-bottom:1px solid var(--line)}
+  header h1{margin:0;font-size:21px;letter-spacing:-.04em;white-space:nowrap}
+  header .brand{display:none}
+  header>div{min-width:0}
+  header label{font-size:11px;margin:0 0 2px}
+  header input{padding:6px 9px;height:35px}
+  #budget{width:156px}
+  #tools{display:flex;align-items:center;gap:4px;order:5}
+  #tools button,#panelClose{background:none;border:0;display:grid;place-items:center;color:var(--ink);border-radius:12px;padding:0;width:38px;height:38px;position:relative}
+  #tools button:hover,#panelClose:hover{background:var(--blue);color:var(--acc)}
+  #tools button[aria-pressed=true]{color:var(--acc);background:var(--blue)}
+  #alertCount{position:absolute;top:2px;right:2px;border-radius:20px;background:#d63652;color:white;min-width:15px;font-size:10px;line-height:15px}
+  #fab{display:none!important}
+  body>.note{margin:10px auto 0!important;max-width:1172px!important;border-radius:12px;padding:9px 14px;font-size:13px;overflow-wrap:anywhere}
+  #billWarn,#debtWarn{display:none!important}
+  .phoneHome:not([hidden]){display:block}
+  #mobileOverview,.nwHero{background:radial-gradient(ellipse at 110% 0%,#537dff88,transparent 55%),linear-gradient(118deg,#15264d,#243b84 72%,#354eaf);color:white;border:0;position:relative;isolation:isolate;overflow:hidden;padding:19px}
+  #mobileOverview::after,.nwHero::after,.bankTile::after{content:"";position:absolute;z-index:-1;pointer-events:none;inset:-100% -60% -50% 40%;background:repeating-radial-gradient(ellipse at center,transparent 0 10px,#bbdcff22 10px 11px);transform:rotate(-25deg);border-radius:50%;mask-image:linear-gradient(90deg,transparent,#000)}
+  #mobileOverview small{color:#d8e4ff;font-size:13px}
+  #mobileOverview strong{display:block;overflow-wrap:anywhere}
+  #cashNow{font-size:clamp(24px,3vw,34px);letter-spacing:-.035em;margin:4px 0 14px;line-height:1.2}
+  #mobileOverview button{border-radius:10px;border:1px solid #ffffff3d;color:white;background:#ffffff12;min-height:34px;font-size:13px;padding:6px 10px}
+  #mobileOverview button:hover{background:#ffffff2e}
+  .dayPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid #ffffff30;gap:8px;padding-top:12px}
+  .dayPair strong{font-size:17px}
+  #heroActions{display:flex;gap:7px;margin-top:14px}
+  #heroActions button{display:inline-flex;align-items:center;gap:5px;justify-content:center;flex:1;white-space:nowrap;padding:6px}
+  #heroActions .uiIcon{width:16px;height:16px}
+  #heroActions #fastSpend{background:#e3f9f1;color:#114936;border-color:transparent}
+  #cycle .cycleGrid{grid-template-columns:minmax(0,1fr);gap:10px}
+  #cycle h2{font-size:15px}
+  #cycle strong{font-size:23px;letter-spacing:-.025em}
+  #cycleTip{font-size:13px;margin-top:6px}
+  #cycle progress{margin:6px 0;height:9px}
+  #weekItems{max-height:126px;overflow:auto}
+  #cycle .dueLine{padding:6px 0;min-height:39px;font-size:13px}
+  #cycle summary{padding-top:6px;font-size:13px}
+  #cycle .weekTitle{display:flex;align-items:center;flex-wrap:wrap;gap:6px;justify-content:space-between}
+  #cycle .weekTitle h2{margin:0}
+  main .kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+  main .kpi{padding:12px 14px}
+  main .kpi .v{font-size:clamp(15px,1.42vw,20px);letter-spacing:-.025em;line-height:1.24;margin:5px 0 2px}
+  .kpi .l{font-size:12px}
+  .kpi.go{cursor:pointer}
+  #tplHome{padding:10px 14px}
+  #tplHome h2{font-size:13px;margin-bottom:7px}
+  .tpls button{background:var(--blue);border-color:transparent;color:var(--acc);border-radius:10px;font-size:13px;padding:7px 10px}
+  #recentRows .ledgerLine{flex-wrap:nowrap;font-size:14px;padding:10px 0}
+  #recentRows .ledgerLine:last-child{border:0}
+  #recentRows small{display:block;color:var(--mut)}
+  #recentRows b{flex-shrink:0;max-width:55%;text-align:right}
+  #recentRows span{min-width:0}
+  #bals .bs-tiles{display:flex;gap:10px;overflow:auto;scroll-snap-type:x proximity;padding:3px 1px 8px;scrollbar-width:thin}
+  #bals .bs-t{min-width:188px;flex:1 0 188px;scroll-snap-align:start}
+  #bals .bankTile{position:relative;isolation:isolate;overflow:hidden;color:white;background:linear-gradient(115deg,#114941,#19786c);border:0;border-radius:15px;padding:14px}
+  #bals .bankTile:nth-child(3n+2){background:linear-gradient(120deg,#1c3051,#355aa7)}
+  #bals .bankTile:nth-child(3n){background:linear-gradient(120deg,#422c72,#7056b5)}
+  #bals .bankTile .bs-l{color:white;display:flex;align-items:center;gap:6px;font-weight:600}
+  #bals .bankTile .bs-v{font-size:18px;margin:15px 0 4px}
+  #bals .bankTile .bs-s{color:#e1eaff}
+  #bals .bankTile button{font-size:12px;color:white;background:#ffffff18;border-color:#ffffff40;margin-top:6px}
+  #bals .bankTile .uiIcon{width:17px}
+  #fxBox{background:var(--soft);margin-bottom:0}
+  #mobileChoices button{border-radius:14px;padding:10px;gap:4px}
+  #mobileChoices .uiIcon{color:var(--acc)}
+  #mobileMenu h2{font-size:17px}
+  #mobileMenu,#uiPanel{background:var(--card);color:var(--ink);box-shadow:0 18px 55px #050b2333}
+  #uiPanel{padding:17px;max-width:min(520px,94vw);width:100%;border:1px solid var(--line);border-radius:20px;max-height:85dvh}
+  #uiPanel::backdrop{background:#040a1b70;backdrop-filter:blur(3px)}
+  body:has(#uiPanel[open]){overflow:hidden}
+  #uiQuery{margin:10px 0;font-size:16px}
+  #uiResults{max-height:58dvh;overflow:auto;overscroll-behavior:contain}
+  #uiResults button{display:flex;align-items:center;gap:10px;text-align:left;width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:11px 5px;color:var(--ink);overflow-wrap:anywhere}
+  #uiResults button:hover{background:var(--soft)}
+  #uiResults button .uiIcon{color:var(--acc)}
+  #uiResults small{display:block;color:var(--mut);margin-top:2px;font-weight:400}
+  #uiResults p{color:var(--mut)}
+  body.maskValues :is(.money,.maskedValue,.bs-v,.kpi .v,#cashNow,#todaySpent,#dailyCap,#cycleLeft,#nwNet,#nwGross,#nwLiability,.n,#fxManual,.phoneRows strong,svg text){filter:blur(6px)!important;user-select:none}
+  body.maskValues :is(input.money:focus,#fxManual:focus){filter:none!important}
+  @media(min-width:761px){
+    body{padding-left:var(--rail)}
+    body[data-tab=home] main>[data-tab]:not([data-tab=home]),body[data-tab=pay] main>[data-tab]:not([data-tab=pay]),body[data-tab=rec] main>[data-tab]:not([data-tab=rec]),body[data-tab=goal] main>[data-tab]:not([data-tab=goal]),body[data-tab=chart] main>[data-tab]:not([data-tab=chart]),body[data-tab=set] main>[data-tab]:not([data-tab=set]){display:none!important}
+    body:not([data-tab=home]) header>div:nth-of-type(2){display:none}
+    body:not([data-tab=set]) header>div:last-of-type{display:none!important}
+    #mobileMenu{margin:auto;border-radius:20px}
+    #toast{left:calc(50% + var(--rail)/2)}
+    #mobileOverview,#cycle{grid-column:auto}
+    #mobileOverview:not([hidden]){display:flex;flex-direction:column;justify-content:space-between}
+    #tplHome{display:flex;align-items:center;gap:16px}
+    #tplHome h2{margin:0}
+    #balSec{order:3}
+    #latestHome,#fcSec{order:2;grid-column:auto}
+    main>section[data-tab=home]:not(.wide){order:4}
+    #fcSec .bs-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @media(min-width:761px) and (max-width:1080px){
+    :root{--rail:164px}
+    #sideNav{padding:18px 8px}
+    #sideNav button{gap:6px;font-size:13px;padding:8px}
+    #tools{margin-left:auto}
+    main{padding:12px;gap:10px}
+    header{padding:10px 12px;gap:8px}
+    header h1{font-size:18px}
+    main .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+    #mobileOverview,#cycle,#latestHome,#fcSec{grid-column:1/-1}
+    #cycle .cycleGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @media(max-width:760px){
+    #sideNav,header h1{display:none}
+    header{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;padding:8px 13px 10px}
+    header .brand{display:flex;font-size:19px;grid-row:1;grid-column:1}
+    header .brand svg{width:28px;height:28px}
+    #tools{grid-column:2;grid-row:1;justify-self:end;gap:0}
+    header input,#budget{width:100%;height:37px;padding:5px 8px}
+    header input,main input,main select{font-size:16px}
+    header>div:last-of-type{grid-column:1/-1}
+    body:not([data-tab=home]) header>div:first-of-type{grid-column:1/-1}
+    body:not([data-tab=home]) header label[for=month]{display:none}
+    body:not([data-tab=home]) #month{max-width:100%}
+    main{padding:10px;gap:10px;grid-template-columns:minmax(0,1fr)}
+    main>section,#wealthSec{padding:12px;border-radius:15px}
+    main .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    main .kpi{padding:10px}
+    main .kpi .v{font-size:16px}
+    #mobileOverview{padding:14px 16px}
+    #cashNow{font-size:clamp(21px,6.4vw,27px);margin:1px 0 11px}
+    #heroActions{margin-top:10px;gap:5px}
+    #heroActions button{font-size:12px;min-height:38px}
+    .dayPair{padding-top:9px}
+    .dayPair strong{font-size:15px}
+    #calendar .calGrid{gap:2px}
+    .bs-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+    #bals .bs-t{flex-basis:78%}
+    #tabbar{border-top:1px solid var(--line);background:var(--card);padding-top:5px}
+    #tabbar button{min-height:53px;gap:2px}
+    #tabbar #addOps svg{width:44px;height:32px}
+    #mobileMenu{padding:12px 14px calc(12px + env(safe-area-inset-bottom))}
+    #mobileChoices{gap:7px}
+    #mobileChoices button{min-height:70px}
+    #uiPanel{padding:14px}
+    .row{grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr))}
+    #cycle .dueLine,.ledgerLine button{min-height:40px}
+  }
+  @media(max-width:370px){
+    #heroActions .uiIcon{display:none}
+    #tools button{width:34px}
+    #mobileOverview{padding:12px}
+    main .kpi .v{font-size:14px}
+  }
+  @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
@@ -501,8 +687,14 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
     <div class="lfoot"><button class="link" id="lockForgot">PIN-kodni unutdingizmi?</button><button class="link" id="lockCancel">Bekor qilish</button></div>
   </div>
 </div>
-<header>
-  <h1>💳 Oylik daromad va xarajatlar hisobi</h1>
+<aside id="sideNav" aria-label="Asosiy menyu"><span class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#4857db"/><path d="M7 23V13l9 7 9-12v15" fill="none" stroke="white" stroke-width="3.4" stroke-linejoin="round"/><circle cx="11" cy="8" r="3" fill="#6ef2ce"/></svg>Moliya</span><button data-go="home"><svg aria-hidden="true" class="uiIcon" viewBox="0 0 24 24"><path d="M3 10l9-7 9 7v11h-6v-8H9v8H3Z"/></svg>Asosiy</button>
+<button data-go="rec"><svg aria-hidden="true" class="uiIcon" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM9 8h6m-6 4h6m-6 4h3"/></svg>Yozuvlar</button>
+<button data-go="pay"><svg aria-hidden="true" class="uiIcon" viewBox="0 0 24 24"><path d="M2 5h20v14H2zM2 10h20M6 15h3"/></svg>To‘lovlar</button>
+<button data-go="goal"><svg aria-hidden="true" class="uiIcon" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9M16 12a4 4 0 1 1-4-4m0 4 9-9"/></svg>Maqsadlar</button>
+<button data-go="chart"><svg aria-hidden="true" class="uiIcon" viewBox="0 0 24 24"><path d="M4 20V10m8 10V4m8 16v-7"/></svg>Tahlil</button>
+<button data-go="set"><svg aria-hidden="true" class="uiIcon" viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zm6 10h4v4h-4z"/></svg>Sozlamalar</button>
+<span class="sideLabel">Tezkor o‘tish</span><button data-jump="balSec"><svg aria-hidden="true" class="uiIcon" viewBox="0 0 24 24"><path d="M2 5h20v14H2zM2 10h20M6 15h3"/></svg>Hisoblar</button><button data-jump="calendar"><svg aria-hidden="true" class="uiIcon" viewBox="0 0 24 24"><path d="M4 5h16v16H4zM8 3v4m8-4v4M4 10h16"/></svg>Kalendar</button><button data-jump="wealthSec"><svg aria-hidden="true" class="uiIcon" viewBox="0 0 24 24"><path d="M3 8l9-5 9 5-9 5zm0 5 9 5 9-5M3 17l9 5 9-5"/></svg>Aktivlar</button><button id="sideAdd"><svg aria-hidden="true" class="uiIcon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Qo‘shish</button></aside>
+<header><span class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#4857db"/><path d="M7 23V13l9 7 9-12v15" fill="none" stroke="white" stroke-width="3.4" stroke-linejoin="round"/><circle cx="11" cy="8" r="3" fill="#6ef2ce"/></svg>Moliya</span><h1 id="pageTitle">Asosiy</h1><span id="tools"><button id="uiSearch" title="Qidirish" aria-label="Qidirish"><svg aria-hidden="true" class="uiIcon" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0zm-2 5 6 6"/></svg></button><button id="uiEye" title="Summalarni yashirish" aria-label="Summalarni yashirish"><svg aria-hidden="true" class="uiIcon" viewBox="0 0 24 24"><path d="M2 12Q12-4 22 12Q12 28 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z"/></svg></button><button id="uiBell" title="Eslatmalar" aria-label="Eslatmalar"><svg aria-hidden="true" class="uiIcon" viewBox="0 0 24 24"><path d="M5 10a7 7 0 1 1 14 0v4l2 3H3l2-3zm5 10q2 2 4 0"/></svg><span id="alertCount" hidden></span></button></span>
   <div><label for="month">Oy</label><input type="month" id="month"></div>
   <div><label for="budget">Oylik byudjet (so'm)</label><input type="text" id="budget" inputmode="decimal" autocomplete="off" class="money" placeholder="masalan 5000000"></div>
   <div style="display:flex;gap:8px;align-self:end">
@@ -522,6 +714,7 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
     <div class="navHead"><small id="cashTitle">Jami mavjud pul</small><button id="toAccounts">Hisoblar</button></div>
     <strong id="cashNow"></strong>
     <div class="dayPair"><div><small>Bugungi xarajat</small><strong id="todaySpent"></strong></div><div><small>Bugungi limit</small><strong id="dailyCap"></strong></div></div>
+  <div id="heroActions"><button id="fastSpend"><svg aria-hidden="true" class="uiIcon" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg>Xarajat</button><button id="fastIncome"><svg aria-hidden="true" class="uiIcon" viewBox="0 0 24 24"><path d="M18 6 6 18m11 0H6V7"/></svg>Daromad</button><button id="fastMove"><svg aria-hidden="true" class="uiIcon" viewBox="0 0 24 24"><path d="M3 8h17l-4-4M21 16H4l4 4"/></svg>O‘tkazma</button></div>
   </section>
   <section class="wide" id="cycle" data-tab="home" hidden>
     <div class="cycleGrid">
@@ -541,12 +734,12 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
           <small id="orderNote"></small>
         </div>
       </div>
-      <div><h2>Yaqin 7 kun</h2><div class="mut" id="weekSum"></div><div id="weekItems"></div></div>
+      <div><div class="weekTitle"><h2>Yaqin 7 kun</h2><div class="mut" id="weekSum"></div></div><div id="weekItems"></div></div>
     </div>
     <details><summary>Limit qanday hisoblandi?</summary><div class="mut" id="cycleMath"></div></details>
   </section>
   <section class="wide" id="tplHome" data-tab="home" hidden>
-    <h2>⚡ Tezkor shablonlar</h2>
+    <h2><svg aria-hidden="true" class="uiIcon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Tezkor shablonlar</h2>
     <div id="tplHomeList" class="tpls"></div>
   </section>
 
@@ -571,7 +764,7 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
   </section>
 
   <section class="wide" id="balSec" data-tab="home">
-    <div class="bal-h"><h2>💳 Qoldiqlar</h2><button class="ghost" id="mvBtn">⇄ O'tkazma</button></div>
+    <div class="bal-h"><h2><svg aria-hidden="true" class="uiIcon" viewBox="0 0 24 24"><path d="M2 5h20v14H2zM2 10h20M6 15h3"/></svg>Qoldiqlar</h2><button class="ghost" id="mvBtn">⇄ O'tkazma</button></div>
     <div id="bals"></div>
     <div id="fxBox">
       <div class="navHead"><h2>Valyuta hisoblari</h2><button class="ghost" id="fxNew">+ Hisob</button></div>
@@ -604,7 +797,7 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
   </section>
 
   <section class="wide" id="billSec" data-tab="pay">
-    <h2>⏰ Oylik to'lovlar va daromadlar</h2>
+    <h2><svg aria-hidden="true" class="uiIcon" viewBox="0 0 24 24"><path d="M5 10a7 7 0 1 1 14 0v4l2 3H3l2-3zm5 10q2 2 4 0"/></svg>Oylik to'lovlar va daromadlar</h2>
     <div id="salaryNext" hidden></div>
     <div id="salaryPlan"></div>
     <details><summary>Hisob boshlanishi va oldingi to‘lovlar</summary>
@@ -647,7 +840,7 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
   </section>
 
   <section class="wide" id="debtSec" data-tab="pay">
-    <h2>🤝 Qarz oldi-berdi</h2>
+    <h2><svg aria-hidden="true" class="uiIcon" viewBox="0 0 24 24"><path d="M3 8h17l-4-4M21 16H4l4 4"/></svg>Qarz oldi-berdi</h2>
     <div class="row debt-form">
       <div><label for="dbDir">Turi</label><select id="dbDir"><option value="out">Qarz berdim</option><option value="in">Qarz oldim</option></select></div>
       <div><label for="dbName" id="dbNameLbl">Kimga</label><input id="dbName" placeholder="masalan Akmal"></div>
@@ -666,7 +859,7 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
   </section>
 
   <section class="wide" id="goalSec" data-tab="goal">
-    <h2>🎯 Jamg'arma maqsadlari</h2>
+    <h2><svg aria-hidden="true" class="uiIcon" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9M16 12a4 4 0 1 1-4-4m0 4 9-9"/></svg>Jamg'arma maqsadlari</h2>
     <div class="row">
       <div><label for="gName">Maqsad</label><input id="gName" placeholder="masalan Mashina, Ta'til, Zaxira fond"></div>
       <div><label for="gCur">Valyuta</label><select id="gCur"><option value="">So'm</option><option value="usd">Dollar ($)</option></select></div>
@@ -872,7 +1065,7 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
   </section>
 
   <section class="wide" data-tab="rec" id="srSec">
-    <h2>🔎 Qidiruv</h2>
+    <h2><svg aria-hidden="true" class="uiIcon" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM9 8h6m-6 4h6m-6 4h3"/></svg>Qidiruv</h2>
     <div class="srch"><input type="text" id="srText" autocomplete="off" enterkeyhint="search" placeholder="Barcha oylardan: izoh, kategoriya, summa…" aria-label="Qidiruv"><button class="ghost" id="srClear" hidden>Tozalash</button></div>
     <details id="srMore"><summary class="mut">Filtrlar<span id="srCnt"></span></summary>
       <div class="row">
@@ -900,7 +1093,7 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
   </section>
 
   <section class="wide" data-tab="rec" id="repSec">
-    <h2>📄 Oylik hisobot</h2>
+    <h2><svg aria-hidden="true" class="uiIcon" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM9 8h6m-6 4h6m-6 4h3"/></svg>Oylik hisobot</h2>
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
       <button id="pdfBtn">📄 PDF hisobot — <span id="pdfMonth"></span></button>
       <span class="mut">Tepada tanlangan oy bo'yicha: ko'rsatkichlar, kategoriyalar, to'lovlar, qarzlar, maqsadlar va barcha yozuvlar.</span>
@@ -921,7 +1114,7 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
 
 
   <section class="wide" id="tplSec" data-tab="set">
-    <h2>⚡ Tezkor shablonlar</h2>
+    <h2><svg aria-hidden="true" class="uiIcon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Tezkor shablonlar</h2>
     <div class="row debt-form">
       <div><label for="tpName">Nomi</label><input id="tpName" placeholder="masalan Tushlik"></div>
       <div><label for="tpAmt">Summa (ixtiyoriy)</label><input type="text" id="tpAmt" inputmode="decimal" autocomplete="off" class="money" placeholder="har safar so'raladi"></div>
@@ -935,7 +1128,7 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
   </section>
 
   <section class="wide" id="themeSec" data-tab="set">
-    <h2>🌙 Ko'rinish</h2>
+    <h2><svg aria-hidden="true" class="uiIcon" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM9 8h6m-6 4h6m-6 4h3"/></svg>Ko'rinish</h2>
     <div id="themeBtns" role="group" aria-label="Ko'rinish">
       <button data-t="auto">📱 Avtomatik</button><button data-t="light">☀️ Kunduzgi</button><button data-t="dark">🌙 Tungi</button>
     </div>
@@ -943,7 +1136,7 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
   </section>
 
   <section class="wide" id="pinSec" data-tab="set">
-    <h2>🔒 Kirish PIN-kodi</h2>
+    <h2><svg aria-hidden="true" class="uiIcon" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM9 8h6m-6 4h6m-6 4h3"/></svg>Kirish PIN-kodi</h2>
     <div id="pinStatus" style="margin-bottom:10px"></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button id="pinSet">PIN-kod o'rnatish</button>
@@ -955,7 +1148,7 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
     <div class="mut" style="margin-top:8px">PIN-kod shu qurilmaning o'zida saqlanadi — telefon va kompyuterga alohida qo'yiladi. Ilova 1 daqiqadan ko'p yopiq (fonda) tursa, qayta so'raladi. Unutsangiz, qulf ekranidagi "PIN-kodni unutdingizmi?" orqali bog'langan Google hisobi bilan tiklaysiz.</div>
   </section>
   <section class="wide" id="driveSec" data-tab="set">
-    <h2>☁️ Google Drive</h2>
+    <h2><svg aria-hidden="true" class="uiIcon" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM9 8h6m-6 4h6m-6 4h3"/></svg>Google Drive</h2>
     <div class="row" style="grid-template-columns:2fr auto auto auto">
       <div><label for="gcid">OAuth Client ID</label><input id="gcid" placeholder="1234567890-xxxx.apps.googleusercontent.com"></div>
       <div><button id="dConnect">Ulanish</button></div>
@@ -1018,6 +1211,7 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
 </div>
 <div id="toast" hidden></div>
 
+<dialog id="uiPanel" aria-labelledby="uiHeading"><div class="navHead"><h2 id="uiHeading"></h2><button id="panelClose" aria-label="Yopish"><svg aria-hidden="true" class="uiIcon" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div><input id="uiQuery" type="search" placeholder="Yozuv, hisob yoki bo‘lim…" aria-label="Qidiruv"><div id="uiResults"></div></dialog>
 <dialog id="mobileMenu" aria-labelledby="mobileHeading">
   <div class="navHead"><h2 id="mobileHeading">Menyu</h2><button class="ghost" id="closeMobile">Yopish</button></div>
   <div id="mobileChoices"></div>
@@ -1481,7 +1675,11 @@ window.editPlan = (id, ym)=>{
 // ===== Telefon menyusi =====
 function showTab(t){
   if (window._ready && document.body.dataset.tab==="rec") recScroll=window.scrollY;
+  const names={home:"Asosiy",rec:"Yozuvlar",pay:"To‘lovlar",goal:"Maqsadlar",chart:"Tahlil",set:"Sozlamalar"};
+  if(!Object.hasOwn(names,t)) t="home";
   document.body.dataset.tab = t;
+  $("pageTitle").textContent=names[t];
+  document.querySelectorAll("#sideNav [data-go]").forEach(b=>b.classList.toggle("on",b.dataset.go===t));
   if (window._ready && t==="rec" && compactRecords.matches) requestAnimationFrame(()=>window.scrollTo(0,recScroll));
   document.querySelectorAll("#tabbar button").forEach(b=>b.classList.toggle("on", b.dataset.go===t || (b.id==="moreOps" && ["pay","goal","set"].includes(t))));
   localStorage.setItem("xarajat_tab", t);
@@ -1490,7 +1688,7 @@ function showTab(t){
 }
 // Element boshqa bo'limda bo'lsa — avval o'sha bo'limga o'tish (telefonda)
 function reveal(el){ const t = el && el.closest("[data-tab]"); if (t) showTab(t.dataset.tab); }
-document.querySelectorAll("#tabbar [data-go]").forEach(b=>b.onclick = ()=>{ showTab(b.dataset.go); window.scrollTo({top:0}); });
+document.querySelectorAll("#tabbar [data-go],#sideNav [data-go]").forEach(b=>b.onclick = ()=>{ showTab(b.dataset.go); window.scrollTo({top:0}); });
 showTab(localStorage.getItem("xarajat_tab") || "home");
 function mobileJump(tab,id){
   showTab(tab);
@@ -1520,12 +1718,18 @@ function mobileDebt(dir){
   if(debtEdit) return alert("Avval qarz tahririni yakunlang yoki bekor qiling.");
   $("dbDir").value=dir;debtDirUi();mobileJump("pay","debtSec");
 }
-$("addOps").onclick=()=>openMobile("Operatsiya qo‘shish",[
-  ["Xarajat","Tezkor kiritish",openQuick],
-  ["Daromad","Manba va summa",()=>{
+const quickIncome=()=>{
     if(EDIT.inc) return alert("Avval daromad tahririni yakunlang yoki bekor qiling.");
     showTab("home");$("iAmt").closest("section").scrollIntoView({block:"start"});$("iAmt").focus();
-  }],
+  };
+$("fastIncome").onclick=quickIncome;
+$("fastSpend").onclick=openQuick;
+$("fastMove").onclick=()=>$("mvBtn").click();
+$("sideAdd").onclick=()=>$("addOps").click();
+document.querySelectorAll("#sideNav [data-jump]").forEach(b=>b.onclick=()=>mobileJump($(b.dataset.jump).dataset.tab,b.dataset.jump));
+$("addOps").onclick=()=>openMobile("Operatsiya qo‘shish",[
+  ["Xarajat","Tezkor kiritish",openQuick],
+  ["Daromad","Manba va summa",quickIncome],
   ["Valyuta","Ayirboshlash va to‘lov",()=>{$("fxForm").open=true;mobileJump("home","fxBox");}],
   ["O‘tkazma","Hisoblar orasida",()=>$("mvBtn").click()],
   ["Jamg‘arma","Maqsadni tanlash",()=>mobileJump("goal",S.goals.length?"goals":"goalSec")],
@@ -2222,7 +2426,7 @@ function renderBal(){
   const accs = [...somCards().map(c=>c.id), ""], known = accs.filter(a=>S.bal[a || "cash"]);
   const tot = known.reduce((s,a)=>s+accBal(a), 0), col = v => v < 0 ? "color:var(--red)" : "";
   const tiles = accs.map(a=>{ const v = accBal(a), b = S.bal[a || "cash"];
-    return `<div class="bs-t"><div class="bs-l">${a ? "💳" : "💵"} ${esc(accLabel(a))}</div>`
+    return `<div class="bs-t bankTile"><div class="bs-l"><svg aria-hidden="true" class="uiIcon" viewBox="0 0 24 24"><path d="M2 5h20v14H2zM2 10h20M6 15h3"/></svg> ${esc(accLabel(a))}</div>`
       + (v === null ? `<div class="bs-s">Qoldiq kiritilmagan</div><button onclick="setBal('${a}')">Kiritish</button>`
         : `<div class="bs-v" style="${col(v)}">${fmt(v)}</div><div class="bs-s">${dmy(b.date)} dan hisoblanmoqda</div><button class="ghost" onclick="setBal('${a}')">Tuzatish</button>`) + `</div>`; });
   if (known.length > 1) tiles.unshift(`<div class="bs-t"><div class="bs-l">UZS hisoblari</div><div class="bs-v" style="${col(tot) || "color:var(--green)"}">${fmt(tot)}</div><div class="bs-s">${known.length} ta hisob</div></div>`);
@@ -2927,7 +3131,7 @@ function renderNet(){
   const wait=!off && dirty && localStorage.getItem("xarajat_gcid") && location.protocol!=="file:" && (!tokenOk()||!$("dAuto").checked||localStorage.getItem("xarajat_off")==="1");
   $("syncInfo").textContent=(dirty?"Drive’ga yuborilmagan o‘zgarishlar bor. ":"Mahalliy o‘zgarishlar navbati bo‘sh. ")+(last?"Shu qurilmada oxirgi muvaffaqiyatli sinxronlash "+new Date(last).toLocaleString("ru-RU"):"Bu qurilmada tasdiqlangan sinxronlash vaqti yo‘q.");
   $("syncInfo").style.color=dirty?"var(--amber)":"var(--mut)";
-  el.style.display = off || wait ? "flex" : "none";
+  el.style.display = off || wait ? "flex" : "none";updateBadge();
   if (off) el.innerHTML = `<span style="flex:1">📴 Internet yo'q. Yozuvlar shu qurilmada saqlanadi, bemalol yozavering.</span>`;
   else if (wait){
     el.innerHTML = `<span style="flex:1">🔄 Mahalliy o‘zgarishlar Drive’ga yuborilmagan.</span><button id="netSync">Sinxronlash</button>`;
@@ -3624,21 +3828,114 @@ function srRange(){
   if (per === "range") return [$("srFrom").value, $("srTo").value];
   return ["",""];
 }
-function searchRecs(){
-  const raw = srNorm($("srText").value).trim();
+function searchRecs(query){
+  const raw = srNorm(query ?? $("srText").value).trim();
   const words = /^[\d\s.,]+$/.test(raw) && !/\d\.\d{2}\b/.test(raw) ? [raw.replace(/\s/g, "").replace(".", ",")] : raw.split(/\s+/).filter(Boolean);   // "35 000" — bitta son
-  const [from, to] = srRange(), type = $("srType").value, cat = $("srCat").value, card = $("srCard").value, min = num($("srMin").value), max = num($("srMax").value);
+  const [from, to] = query ? ["",""] : srRange(), type = $("srType").value, cat = $("srCat").value, card = $("srCard").value, min = num($("srMin").value), max = num($("srMax").value);
   return [...S.exp.map(asExp), ...S.inc.map(asInc)].filter(x=>{
     if ((from && x.date < from) || (to && x.date > to)) return false;
-    if (type && (type === "inc") !== x.inc) return false;
-    if (cat && cat !== (x.inc ? "i:" : "e:") + x.k) return false;
-    if (card && (card === "-" ? S.cards.some(c=>c.id===x.card) : x.card !== card)) return false;
-    if (x.amt < min || x.amt > max) return false;
+    if (!query && type && (type === "inc") !== x.inc) return false;
+    if (!query && cat && cat !== (x.inc ? "i:" : "e:") + x.k) return false;
+    if (!query && card && (card === "-" ? S.cards.some(c=>c.id===x.card) : x.card !== card)) return false;
+    if (!query && (x.amt < min || x.amt > max)) return false;
     if (!words.length) return true;
     const hay = srNorm([x.k, x.note||"", recCard(x.card), x.inc ? "daromad" : "xarajat", dmy(x.date), String(x.amt).replace(".", ",")].join(" | "));
     return words.every(w=>hay.includes(w));
   }).sort(newest);
 }
+
+function uiAlerts(){
+  return [
+    ["billWarn","To‘lov va tushumlar",()=>$("billGo")?.click()],
+    ["debtWarn","Qarzlar",goDebts],
+    ["backupWarn","Zaxira nusxa",()=>mobileJump("set","safety")],
+    ["netWarn","Sinxronlash",()=>mobileJump("set","driveSec")]
+  ].filter(([id])=>$(id).style.display==="flex");
+}
+function updateBadge(){
+  const n=uiAlerts().length;
+  $("alertCount").hidden=!n;$("alertCount").textContent=n;
+  $("uiBell").setAttribute("aria-label","Eslatmalar · "+n+" ta guruh");
+}
+function panelItem(name,hint,action){
+  const b=document.createElement("button");
+  b.innerHTML='<svg aria-hidden="true" class="uiIcon" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg><span>'+esc(name)+'<small>'+esc(hint)+'</small></span>';
+  b.onclick=()=>{$("uiPanel").close();action();};
+  $("uiResults").append(b);
+}
+function uiFind(){
+  const q=$("uiQuery").value.trim(), key=srNorm(q);
+  $("uiResults").replaceChildren();
+  const links=[
+    ["Asosiy","home"],["Yozuvlar","rec"],["To‘lovlar","pay","billSec"],["Qarzlar","pay","debtSec"],
+    ["Hisoblar","home","balSec"],["Kalendar","chart","calendar"],["Maqsadlar","goal","goalSec"],
+    ["Aktivlar","goal","wealthSec"],["Tahlil","chart"],["Sozlamalar","set"],["Google Drive","set","driveSec"],
+    ["Valyuta","home","fxBox"],["Zaxira va savat","set","safety"]
+  ];
+  if(q){
+    const rows=searchRecs(q);
+    panelItem("Yozuvlar · "+rows.length,rows.length?rows.slice(0,3).map(r=>dmy(r.date)+" "+r.k).join(" · "):"Barcha oylar bo‘yicha qidirish",()=>{
+      $("srClear").click();$("srText").value=q;srGo();recScroll=0;mobileJump("rec","srSec");
+    });
+    for(const [items,idx] of [[S.cards,4],[S.bills,2],[S.debts,3],[S.assets,7],[S.goals,6]]){
+      const [label,tab,id]=links[idx];
+      for(const x of items||[]){
+        const name=idx===4?accLabel(x.id):x.name;
+        if(name&&srNorm(name).includes(key))panelItem(name,label,()=>mobileJump(tab,id));
+      }
+    }
+  }
+  for(const [name,tab,id] of links)if(srNorm(name).includes(key))panelItem(name,"Bo‘limga o‘tish",()=>mobileJump(tab,id));
+}
+function openPanel(search){
+  $("uiHeading").textContent=search?"Qidiruv":"Eslatmalar";
+  $("uiQuery").hidden=!search;$("uiQuery").value="";
+  $("uiResults").replaceChildren();
+  if(search)uiFind();
+  else {
+    const notices=uiAlerts();
+    for(const [id,label,action] of notices)panelItem(label,$(id).firstElementChild?.textContent||$(id).textContent,action);
+    if(!notices.length)$("uiResults").innerHTML="<p>Hozircha eslatmalar yo‘q.</p>";
+    panelItem("Kalendar","Rejadagi tushum va to‘lovlar",()=>mobileJump("chart","calendar"));
+  }
+  $("uiPanel").showModal();
+  if(search)$("uiQuery").focus();
+}
+$("uiSearch").onclick=()=>openPanel(true);
+$("uiBell").onclick=()=>openPanel(false);
+$("uiQuery").oninput=uiFind;
+$("panelClose").onclick=()=>$("uiPanel").close();
+$("uiPanel").onclick=e=>{if(e.target===$("uiPanel"))e.target.close();};
+
+// Faqat ekrandagi summalar. Asl matn va hisob-kitoblar o‘zgarmaydi.
+let maskObserver;
+function markValues(root){
+  if(root.nodeType!==1 || root.closest("script,style,svg,select,#lock"))return;
+  const mark=el=>el.classList.toggle("maskedValue",Array.from(el.childNodes).some(n=>
+    n.nodeType===3 && /(?:\d[\d\s.,]*\s*(?:so['‘’ʻʼ]m|USD|EUR|\$)|\$\s*\d)/i.test(n.nodeValue)));
+  mark(root);
+  root.querySelectorAll("*:not(script,style,svg,option)").forEach(mark);
+}
+function showMask(on){
+  document.body.classList.toggle("maskValues",on);
+  const b=$("uiEye");b.setAttribute("aria-pressed",String(on));
+  b.title=on?"Summalarni ko‘rsatish":"Summalarni yashirish";
+  b.setAttribute("aria-label",b.title);
+  maskObserver?.disconnect();
+  if(on && typeof MutationObserver!=="undefined"){
+    markValues(document.body);
+    maskObserver=new MutationObserver(changes=>{
+      const nodes=new Set(changes.map(c=>c.target.nodeType===3?c.target.parentElement:c.target));
+      for(const node of nodes)if(node?.isConnected)markValues(node);
+    });
+    maskObserver.observe(document.body,{subtree:true,childList:true,characterData:true});
+  }
+}
+$("uiEye").onclick=()=>{
+  const on=localStorage.getItem("xarajat_mask")!=="1";
+  localStorage.setItem("xarajat_mask",on?"1":"0");showMask(on);
+};
+showMask(localStorage.getItem("xarajat_mask")==="1");
 function renderSearch(){
   const fill = (id, html)=>{ const v = $(id).value; $(id).innerHTML = html; $(id).value = v; if ($(id).selectedIndex < 0) $(id).value = ""; };
   const grp = (t, p, names)=>names.length ? `<optgroup label="${t}">${names.map(n=>`<option value="${esc(p+n)}">${esc(n)}</option>`).join("")}</optgroup>` : "";
@@ -4017,7 +4314,7 @@ function render(){
   renderBills(); if (SCHED) renderSched();
   renderDebtLog(ym); renderDebts(); renderRate(); renderBal(); renderForecast(); renderTpls();
   $("payDot").hidden = $("billWarn").style.display === "none" && $("debtWarn").style.display === "none";
-  renderGoals();renderWealth();
+  renderGoals();renderWealth();updateBadge();
 }
 render();
 window._ready = true;
@@ -4054,6 +4351,7 @@ const PAD = {buf:"", resolve:null, busy:false, locking:false};
 function padDots(){ $("lockDots").querySelectorAll("i").forEach((d,i)=>d.classList.toggle("f", i < PAD.buf.length)); }
 const padNext = () => new Promise(res=>{ PAD.buf = ""; padDots(); PAD.resolve = res; });
 function padShow({title, sub="", forgot=false, cancel=false}){
+  if ($("uiPanel").open) $("uiPanel").close();
   if ($("mobileMenu").open) $("mobileMenu").close();
   $("lockTitle").textContent = title; $("lockSub").textContent = sub; $("lockErr").textContent = "";
   $("lockForgot").hidden = !forgot; $("lockCancel").hidden = !cancel;
