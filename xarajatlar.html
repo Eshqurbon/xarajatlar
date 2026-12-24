@@ -402,6 +402,14 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
         <progress id="cycleBar" aria-label="Bugungi limitdan foydalanish"></progress>
         <div id="cycleUse" class="mut"></div>
         <div id="cycleTip"></div>
+        <div id="payOrder" hidden style="margin-top:12px">
+          <label for="incomeFirst" id="orderLabel"></label>
+          <select id="incomeFirst">
+            <option value="no">Avval to‘lov yoki tartib noma’lum</option>
+            <option value="yes">Avval ish haqi, keyin to‘lov</option>
+          </select>
+          <small id="orderNote"></small>
+        </div>
       </div>
       <div><h2>Yaqin 7 kun</h2><div class="mut" id="weekSum"></div><div id="weekItems"></div></div>
     </div>
@@ -2587,7 +2595,9 @@ function cyclePlan(f){
     items.push({name:d.name,date:d.due,amt:usd&&!usdRate()?null:toSom(debtLeft(d),d.cur),usd,raw:debtLeft(d)});
   }
   items.sort((a,b)=>a.date.localeCompare(b.date));
-  const reserve=items.filter(x=>x.date<=until);
+  const sameDay=next ? items.filter(x=>x.date===until) : [];
+  const incomeFirst=sameDay.length>0 && S.incomeFirstDate===until;
+  const reserve=items.filter(x=>x.date<until || (!incomeFirst && x.date===until));
   const sum=list=>r2(list.reduce((v,x)=>v+(x.amt||0),0));
   const week=items.filter(x=>x.date>=today && x.date<=weekEnd);
   const late=items.filter(x=>x.date<today);
@@ -2602,13 +2612,24 @@ function cyclePlan(f){
   const limit=cap===null?null:Math.max(0,Math.floor(cap));
   const left=limit===null?null:r2(limit-f.variableToday);
   const runway=free===null||!f.rate?null:Math.floor(Math.max(0,free)/f.rate);
-  return {next,until,days,week,weekTotal:sum(week),late,required,free,missing,limit,left,byBudget,runway,reserve};
+  return {next,until,days,week,weekTotal:sum(week),late,required,free,missing,limit,left,byBudget,runway,reserve,sameDay,incomeFirst,cashCap,budgetCap};
 }
+$("incomeFirst").onchange=()=>{
+  const date=nextSalary()?.date;
+  if(!date) return;
+  S.incomeFirstDate=$("incomeFirst").value==="yes"?date:null;
+  save();renderForecast();
+};
 function renderCycle(f){
   const box=$("cycle");
   box.hidden=$("month").value!==f.ym;
   if(box.hidden) return;
   const p=cyclePlan(f), n=p.next;
+  $("payOrder").hidden=!p.sameDay.length;
+  $("incomeFirst").value=p.incomeFirst?"yes":"no";
+  $("orderLabel").textContent=dmy(p.until)+" kuni qaysi biri avval?";
+  $("orderNote").textContent=p.sameDay.map(x=>x.name+" · "+(x.usd?fmtC(x.raw,"usd"):fmt(x.amt))).join(", ")+
+    (p.incomeFirst?" — shu to‘lovlar tushumdan keyin rejalashtirildi.":" — pul hozirgi qoldiqdan ajratildi.")+" Tanlov faqat shu sana uchun.";
   $("cycleTitle").textContent=n?n.b.name+" kelguncha":"Oy oxirigacha";
   $("cycleDate").textContent=n?dmy(n.date)+" · "+fmt(planAmt(n.b,n.m))+(n.date===today?" · bugun kutilmoqda":" · "+p.days+" kun qoldi"):dmy(p.until)+" gacha · "+p.days+" kun";
   $("dailyCap").textContent=p.limit===null?"—":fmt(p.limit);
@@ -2619,6 +2640,10 @@ function renderCycle(f){
   bar.classList.toggle("over",p.left<0);
   $("cycleUse").textContent="Bugun rejadan tashqari "+fmt(f.variableToday)+(p.limit===null?"":" · limit "+fmt(p.limit));
   const tips=[];
+  if(p.limit===0){
+    if(p.byBudget) tips.push("Limit 0 so‘m. Oylik byudjetda kundalik sarf uchun mablag‘ qolmadi.");
+    else tips.push("Limit 0 so‘m. Mavjud pul "+fmt(f.have)+", ajratilgan to‘lovlar "+fmt(p.required)+".");
+  }
   if(p.missing) tips.push("Dollar qarzini hisoblash uchun kursni kiriting.");
   if(f.have===null) tips.push("Hisoblar qoldig‘ini kiriting. Hozir faqat byudjet bo‘yicha hisoblash mumkin.");
   else if(f.unknown) tips.push(f.unknown+" ta hisob qoldig‘i kiritilmagan.");
@@ -2646,7 +2671,8 @@ function renderCycle(f){
   const notes=[
     "Tasdiqlanmagan daromad va sizga qaytariladigan pul qo‘shilmaydi.",
     f.have!==null?"Mavjud pul "+fmt(f.have)+".":"",
-    "Muddati o‘tgan va "+dmy(p.until)+" kuni hamda undan oldin to‘lanadigan summa "+(p.missing?"kurs kiritilmaguncha noma’lum":fmt(p.required))+".",
+    "Muddati o‘tgan va "+dmy(p.until)+(p.incomeFirst?" sanasidan oldingi":" sanasini ham qo‘shgan holdagi")+" to‘lovlar "+(p.missing?"kurs kiritilmaguncha noma’lum":fmt(p.required))+".",
+    ...[["Qoldiq bo‘yicha",p.cashCap],["Byudjet bo‘yicha",p.budgetCap]].filter(([,v])=>v!==null).map(([label,v])=>label+" kunlik chegara "+fmt(Math.max(0,Math.floor(v)))+"."),
     ...p.reserve.map(x=>dmy(x.date)+" · "+x.name+" · "+(x.usd?fmtC(x.raw,"usd"):fmt(x.amt))),
     "Qoldiqdan majburiyatlarni ayirib, bugungi rejadan tashqari sarfni qayta qo‘shamiz va "+p.days+" kunga bo‘lamiz. Tushum kuni pul kelguncha kamida bir kun hisoblanadi.",
     f.budFree!==null?"Oylik byudjet bo‘yicha qolgan "+f.daysLeft+" kunlik chegara ham qo‘llanadi. "+(p.byBudget?"Byudjet chegarasi tanlandi.":""):"",
