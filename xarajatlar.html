@@ -352,6 +352,13 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
   #cycleTip{margin-top:10px;font-size:14px}
   #cycleMath{margin-top:8px;line-height:1.65}
   @media(max-width:760px){#cycle .cycleGrid{grid-template-columns:minmax(0,1fr);gap:16px}}
+  #safety details{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+  #safety summary{cursor:pointer;font-weight:600;min-height:36px}
+  #safety button{min-height:42px}
+  #safety .ledgerLine{font-size:14px}
+  #syncInfo{padding:12px;background:var(--field);border-radius:12px;overflow-wrap:anywhere}
+  #safetyError{color:var(--red)}
+  @media(max-width:760px){#netWarn{flex-wrap:wrap;margin:10px!important}}
 </style>
 </head>
 <body>
@@ -702,8 +709,26 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
       <div><button class="ghost" id="dDownload">⬇️ Drive'dan tiklash</button></div>
     </div>
     <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px"><input type="checkbox" id="dAuto" style="width:auto"> Avtomatik sinxronlash (har o'zgarishda va sahifaga qaytganda)</label>
+    <div id="syncInfo" role="status"></div>
     <div id="dStatus" class="mut" style="margin-top:8px"></div>
     <div class="mut" style="margin-top:6px">Drive'da faqat shu vosita yaratgan <b>xarajatlar-zaxira.json</b> fayliga ruxsat so'raladi — boshqa fayllaringizni ko'ra olmaydi.</div>
+  </section>
+  <section class="wide" id="safety" data-tab="set">
+    <h2>Ma’lumotlarni himoyalash</h2>
+    <div class="mut">Tarix va savat faqat shu brauzerda saqlanadi. Brauzer ma’lumotlari tozalansa, ular ham o‘chadi.</div>
+    <div id="safetyError" role="alert"></div>
+    <details id="versions"><summary id="versionsTitle">Zaxiralar tarixi</summary>
+      <div class="mut">Kunlik oxirgi 7 nusxa va tiklashdan oldingi 3 nusxa. Joy yetishmasa eski nusxalar kamayadi.</div>
+      <div id="versionList"></div>
+    </details>
+    <details id="bin"><summary id="binTitle">Savat</summary>
+      <div class="mut">Shu yerda o‘chirilgan oxirgi 100 ta xarajat va daromad, 30 kungacha. Qaytarilgan yozuv yangi ID oladi.</div>
+      <div id="binList"></div>
+    </details>
+    <details id="duplicates"><summary>Takroriy yozuvlarni tekshirish</summary>
+      <div class="mut">Bir kun, hisob, tur, kategoriya yoki manba va summasi bir xil yozuvlar. Hech narsa avtomatik o‘chirilmaydi.</div>
+      <div id="dupList"></div>
+    </details>
   </section>
 </main>
 
@@ -764,7 +789,53 @@ const KEYWORDS = {
 };
 const S = JSON.parse(localStorage.getItem("xarajat_v1")||'{"cards":[],"exp":[],"budget":0}');
 // quiet=false — foydalanuvchi o'zgarishi: "sinxronlanmagan" deb belgilanadi va Drive'ga yuboriladi
-const save = (quiet) => { localStorage.setItem("xarajat_v1", JSON.stringify(S)); if (!quiet){ localStorage.setItem("xarajat_dirty","1"); if (!navigator.onLine) localStorage.setItem("xarajat_off","1"); scheduleAutoSync(); } };
+let changeNo=0;
+const HISTORY="xarajat_history_", BIN="xarajat_bin";
+function historyKeys(){
+  return Object.keys(localStorage).filter(k=>k.startsWith(HISTORY)).sort().reverse();
+}
+function safetyError(msg){
+  $("safetyError").textContent=msg;
+  if(msg) $("safetyError").setAttribute("role","alert");
+}
+// Mahalliy yozuvlar zaxiradan ustun. Kvota tugasa avval eski kunlik nusxani bo‘shatamiz.
+function putLocal(key,value,protect=""){
+  for(;;){
+    try{localStorage.setItem(key,value);return true;}
+    catch(e){
+      const old=historyKeys().reverse().find(k=>k.endsWith("_day")&&k!==key&&k!==protect);
+      if(!old || e.name!=="QuotaExceededError") return false;
+      localStorage.removeItem(old);
+    }
+  }
+}
+function snapshot(before=false){
+  const now=new Date().toISOString();
+  const suffix=before?"_pre":"_day";
+  const key=HISTORY+(before?now:localDay())+suffix;
+  if(!before && localStorage.getItem(key)) return key;
+  if(!putLocal(key,JSON.stringify({app:"xarajatlar",version:1,created:now,data:S}))){
+    safetyError("Zaxira saqlanmadi. Brauzerda joyni tekshiring va JSON nusxa yuklab oling.");
+    return null;
+  }
+  historyKeys().filter(k=>k.endsWith(suffix)).slice(before?3:7).forEach(k=>localStorage.removeItem(k));
+  return key;
+}
+function save(quiet){
+  const raw=JSON.stringify(S);
+  if(!putLocal("xarajat_v1",raw)){
+    alert("Saqlash uchun joy yetmadi. Sahifani yopishdan oldin JSON zaxira oling.");
+    throw Error("Mahalliy saqlash bajarilmadi.");
+  }
+  if(!quiet){
+    changeNo++;
+    localStorage.setItem("xarajat_dirty","1");
+    if(!navigator.onLine) localStorage.setItem("xarajat_off","1");
+    scheduleAutoSync();
+  }
+  snapshot();
+  renderNet();
+}
 const tomb = id => { (S.del = S.del || []).push(id); };   // o'chirilganini boshqa qurilmaga ham yetkazish uchun
 const $ = id => document.getElementById(id);
 // Summa: tiyin bo'lsa 2 xona kasr bilan (1 234,50 so'm), butun bo'lsa kasrsiz
@@ -852,6 +923,7 @@ $("addInc").onclick = ()=>{
   save(); render();
 };
 window.delInc = id=>{
+  recycle("inc",id);
   S.inc = S.inc.filter(x=>x.id!==id); tomb(id);
   for (const k in (S.paid||{})) if (S.paid[k]===id) delete S.paid[k];   // doimiy daromad belgisi ham olib tashlanadi
   save(); render();
@@ -1034,6 +1106,7 @@ $("addExp").onclick = ()=>{
   checkLimit(cat, date);
 };
 window.delExp = id=>{
+  recycle("exp",id);
   S.exp = S.exp.filter(x=>x.id!==id); tomb(id);
   for (const k in S.paid) if (S.paid[k]===id) delete S.paid[k];   // to'lov xarajati o'chsa, "to'lanmagan" bo'ladi
   save(); render();
@@ -1199,6 +1272,7 @@ $("moreOps").onclick=()=>openMobile("Menyu",[
   ["Maqsadlar","Jamg‘armalar",()=>mobileJump("goal","goalSec")],
   ["Hisoblar","Kartalar va naqd",()=>mobileJump("home","balSec")],
   ["Sozlamalar","Kategoriyalar va PIN",()=>mobileJump("set")],
+  ["Himoya","Savat va zaxiralar",()=>mobileJump("set","safety")],
   ["Google Drive","Sinxronlash",()=>mobileJump("set","driveSec")]
 ]);
 window.addEventListener("resize",()=>{
@@ -2047,6 +2121,81 @@ function catTable(cur, total){
 
 // ===== Zaxira nusxa / tiklash =====
 const backupObject = () => ({app:"xarajatlar", version:1, created:new Date().toISOString(), data:S});
+function readBin(){
+  try{
+    const all=JSON.parse(localStorage.getItem(BIN)||"[]");
+    const kept=all.filter(x=>Date.now()-x.removed<30*86400000);
+    if(kept.length!==all.length) localStorage.setItem(BIN,JSON.stringify(kept));
+    return kept;
+  } catch { safetyError("Savatni o‘qib bo‘lmadi.");return []; }
+}
+function recycle(kind,id){
+  const record=S[kind].find(x=>x.id===id);
+  if(!record) return;
+  const links=Object.keys(S.paid||{}).filter(k=>S.paid[k]===id);
+  const entry={removed:Date.now(),kind,record,links};
+  const list=[entry,...readBin().filter(x=>x.record.id!==id)].slice(0,100);
+  if(!putLocal(BIN,JSON.stringify(list))){
+    alert("Savatga joy yetmadi. O‘chirish to‘xtatildi.");
+    throw Error("Savat to‘ldi");
+  }
+}
+function restoreRecord(entry){
+  const {record:r,kind,links}=entry;
+  if(!readBin().some(x=>x.record.id===r.id)) return;
+  if(S[kind].some(x=>x.id===r.id||x.restoredFrom===r.id)) return alert("Bu yozuv mavjud.");
+  if(r.card && !S.cards.some(c=>c.id===r.card)) return alert("Yozuv kartasi o‘chirilgan. Avval zaxiradagi hisobni tekshiring.");
+  const available=links.filter(k=>S.bills.some(b=>b.id===k.split("|")[0]));
+  if(available.some(k=>S.paid[k])) return alert("Bu reja boshqa yozuvga bog‘langan. Avval to‘lovni tekshiring.");
+  if(!confirm(dfmt(r)+" · "+fmt(r.amt)+" qaytarilsinmi? Hisob va hisobotlar qayta hisoblanadi.")) return;
+  const item={...r,id:uid(),restoredFrom:r.id,u:Date.now()};
+  if(!available.length) delete item.bill;
+  if(kind==="exp"&&!allCats().includes(item.cat)) item.cat="Boshqa";
+  S[kind].push(item);
+  for(const k of available) S.paid[k]=item.id;
+  for(const m of S.moves) if(m.feeId===r.id){m.feeId=item.id;m.u=Date.now();}
+  save();
+  localStorage.setItem(BIN,JSON.stringify(readBin().filter(x=>x.record.id!==r.id)));
+  render();
+}
+function renderSafety(){
+  const keys=historyKeys(), bin=readBin();
+  $("versionsTitle").textContent="Zaxiralar tarixi · "+keys.length;
+  $("binTitle").textContent="Savat · "+bin.length;
+  const versions=$("versionList"), trash=$("binList"), dup=$("dupList");
+  versions.replaceChildren();trash.replaceChildren();dup.replaceChildren();
+  if($("versions").open) for(const key of keys){
+    try{
+      const j=JSON.parse(localStorage.getItem(key));
+      const name=key.endsWith("_pre")?"Tiklashdan oldin":"Kunlik";
+      ledgerLine(versions,name+" · "+new Date(j.created).toLocaleString("ru-RU")+" · "+(j.data.exp.length+(j.data.inc||[]).length)+" yozuv","Tiklash",()=>applyBackup(j));
+    }catch{ safetyError("Tarixdagi nusxani o‘qib bo‘lmadi."); }
+  }
+  if($("bin").open) for(const e of bin){
+    const r=e.record;
+    ledgerLine(trash,[dfmt(r),e.kind==="inc"?"Daromad":"Xarajat",r.cat||r.src,fmt(r.amt),recCard(r.card),r.note].filter(Boolean).join(" · "),"Qaytarish",()=>restoreRecord(e));
+  }
+  if(!$("duplicates").open) return;
+  const groups=new Map();
+  for(const kind of ["exp","inc"]) for(const x of S[kind]){
+    const key=JSON.stringify([kind,x.date,x.amt,x.card||"",x.cat||x.src]);
+    if(!groups.has(key)) groups.set(key,[]);
+    groups.get(key).push({kind,x});
+  }
+  let count=0;
+  for(const group of groups.values()) if(group.length>1){
+    count++;
+    const {kind,x}=group[0];
+    ledgerLine(dup,[group.length+" ta",dmy(x.date),x.cat||x.src,recCard(x.card),fmt(x.amt)].join(" · "),"Ko‘rish",()=>{
+      $("srClear").click();$("srPer").value="range";$("srFrom").value=$("srTo").value=x.date;
+      $("srType").value=kind;$("srMin").value=$("srMax").value=moneyStr(x.amt);
+      $("srCard").value=x.card||"-";$("srCat").value=(kind==="exp"?"e:":"i:")+(x.cat||x.src);
+      srGo();showTab("rec");recScroll=0;$("srSec").scrollIntoView({block:"start"});
+    });
+  }
+  if(!count) dup.textContent="Mos yozuvlar topilmadi.";
+}
+for(const id of ["versions","bin","duplicates"]) $(id).ontoggle=renderSafety;
 function doBackup(){
   const data = backupObject();
   const a = document.createElement("a");
@@ -2062,19 +2211,53 @@ $("restoreFile").onchange = async e=>{
   try { j = JSON.parse(await f.text()); } catch { return alert("Fayl o'qilmadi: bu zaxira nusxa fayli emas."); }
   applyBackup(j);
 };
-function applyBackup(j){
-  const d = j && j.app==="xarajatlar" && j.data;
-  if (!d || !Array.isArray(d.exp) || !Array.isArray(d.cards)) return alert("Bu fayl xarajatlar vositasining zaxira nusxasi emas.");
-  const when = j.created ? new Date(j.created).toLocaleString("ru-RU") : "noma'lum vaqt";
-  if (!confirm(`Zaxira nusxa: ${when}\n${d.exp.length} ta xarajat, ${(d.inc||[]).length} ta daromad, ${d.cards.length} ta karta.\n\nHozirgi barcha ma'lumotlar shu nusxa bilan ALMASHTIRILADI. Davom etilsinmi?`)) return;
+function validBackup(j){
+  const d=j?.data;
+  if(j?.app!=="xarajatlar" || (j.version!=null&&j.version!==1) || !Array.isArray(d?.exp)||!Array.isArray(d.cards)) return false;
+  const lists=["exp","inc","cards","bills","goals","contrib","debts","debtPays","moves","tpls"];
+  if(!lists.every(k=>d[k]===undefined || (Array.isArray(d[k]) && d[k].every(r=>r&&typeof r.id==="string"&&/^[a-zA-Z0-9_-]+$/.test(r.id))))) return false;
+  if(!["exp","inc","debts","debtPays","moves","contrib"].every(k=>(d[k]||[]).every(x=>/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&Number.isFinite(x.amt)))) return false;
+  if(!["paid","limits","bal"].every(k=>d[k]===undefined || (d[k]&&typeof d[k]==="object"&&!Array.isArray(d[k])))) return false;
+  if(d.del!==undefined&&!Array.isArray(d.del))return false;
+  if(d.cats!==undefined&&(!Array.isArray(d.cats)||!d.cats.every(c=>typeof c?.name==="string"&&Array.isArray(c.kw)))) return false;
+  return !Object.hasOwn(d,"__proto__") && (d.bills||[]).every(b=>!b.from||/^\d{4}-(0[1-9]|1[0-2])$/.test(b.from));
+}
+function replaceState(data){
   Object.keys(S).forEach(k=>delete S[k]);
-  Object.assign(S, {cards:[], exp:[], inc:[], bills:[], paid:{}, goals:[], contrib:[], debts:[], debtPays:[], moves:[], bal:{}, tpls:[], budget:0, limits:{}}, d);
-  if (!S.cats) S.cats = CATS.filter(c=>c!=="Boshqa").map(name=>({name, kw:KEYWORDS[name]||[]}));
-  S.lastBackup = j.created || S.lastBackup;
-  save(true); localStorage.setItem("xarajat_dirty","1");
-  $("budget").value = moneyStr(S.budget);
-  render();
-  alert("Ma'lumotlar tiklandi.");
+  Object.assign(S,{cards:[],exp:[],inc:[],bills:[],paid:{},goals:[],contrib:[],debts:[],debtPays:[],moves:[],bal:{},tpls:[],budget:0,limits:{}},data);
+  if(!S.cats) S.cats=CATS.filter(c=>c!=="Boshqa").map(name=>({name,kw:KEYWORDS[name]||[]}));
+  $("budget").value=moneyStr(S.budget);
+}
+function applyBackup(j,fromDrive=false){
+  if(syncing || (downloading&&!fromDrive)) return alert("Sinxronlash tugashini kuting.");
+  if(!validBackup(j)) return alert("Nusxa formati yaroqsiz. Ma’lumotlar o‘zgarmadi.");
+  const d=j.data, when=j.created?new Date(j.created).toLocaleString("ru-RU"):"—";
+  if(!confirm(when+" · "+d.exp.length+" xarajat, "+(d.inc||[]).length+" daromad. Mahalliy ma’lumotlar almashtiriladi. Avval joriy holat tarixga saqlanadi."+(fromDrive?"":" Drive bilan avtomatik sinxronlash tekshirguningizcha to‘xtaydi.")+" Davom etilsinmi?")) return;
+  const safety=snapshot(true);
+  if(!safety) return alert("Zaxira uchun joy yetmadi. Tiklash bekor qilindi.");
+  clearTimeout(G.timer);
+  const wasDirty=localStorage.getItem(DIRTY);
+  const old=JSON.stringify(S);
+  try{
+    replaceState(JSON.parse(JSON.stringify(d)));
+    S.lastBackup=j.created||S.lastBackup;
+    localStorage.setItem(DIRTY,"1");
+    if(!putLocal("xarajat_v1",JSON.stringify(S),safety)) throw Error();
+    render();
+  }catch{
+    replaceState(JSON.parse(old));putLocal("xarajat_v1",old);
+    if(!wasDirty) localStorage.removeItem(DIRTY);
+    render();
+    return alert("Tiklash amalga oshmadi. Oldingi holat qaytarildi.");
+  }
+  changeNo++;
+  if(!fromDrive){
+    localStorage.setItem(DIRTY,"1");
+    localStorage.setItem("xarajat_drive_auto","0");$("dAuto").checked=false;
+    localStorage.setItem("xarajat_review","1");
+  }
+  renderNet();driveIdle();
+  alert("Ma’lumotlar tiklandi.");
   return true;
 }
 
@@ -2082,9 +2265,10 @@ function applyBackup(j){
 const DRIVE_FILE = "xarajatlar-zaxira.json";
 const G = {token:null, exp:0, fileId:localStorage.getItem("xarajat_drive_fid")||null, timer:null};
 const tokenOk = () => G.token && Date.now() < G.exp;
-function dStatus(msg, bad){ $("dStatus").innerHTML = msg; $("dStatus").style.color = bad ? "var(--red)" : ""; }
+function dStatus(msg, bad){ $("dStatus").textContent = msg; $("dStatus").style.color = bad ? "var(--red)" : ""; }
 function driveIdle(){
-  const last = S.lastDrive ? new Date(S.lastDrive).toLocaleString("ru-RU") : null;
+  const stamp=localStorage.getItem("xarajat_sync_ok")||S.lastDrive;
+  const last = stamp ? new Date(stamp).toLocaleString("ru-RU") : null;
   dStatus((tokenOk() ? "🟢 Ulangan. " : "⚪ Ulanmagan. ") + (last ? `Oxirgi sinxronlash: ${last}` : "Drive bilan hali sinxronlanmagan."));
   $("dConnect").textContent = tokenOk() ? "Ulangan ✓" : "Ulanish";
 }
@@ -2094,7 +2278,7 @@ if (urlCid){ localStorage.setItem("xarajat_gcid", urlCid.trim()); history.replac
 $("gcid").value = localStorage.getItem("xarajat_gcid") || "";
 $("gcid").onchange = e=>{ localStorage.setItem("xarajat_gcid", e.target.value.trim()); G.token = null; driveIdle(); };
 $("dAuto").checked = localStorage.getItem("xarajat_drive_auto")==="1";
-$("dAuto").onchange = e=>{ localStorage.setItem("xarajat_drive_auto", e.target.checked?"1":"0"); if (e.target.checked) connectAndSync(); };
+$("dAuto").onchange = e=>{ localStorage.setItem("xarajat_drive_auto", e.target.checked?"1":"0"); if (e.target.checked) connectAndSync(); else clearTimeout(G.timer); renderNet(); };
 
 function loadGis(){
   return new Promise((res,rej)=>{
@@ -2142,11 +2326,19 @@ async function findFile(){
   return f;
 }
 const REV = "xarajat_drive_rev", DIRTY = "xarajat_dirty";
-const synced = t => { localStorage.setItem(REV, t); localStorage.removeItem(DIRTY); localStorage.removeItem("xarajat_off"); renderNet(); };
+function synced(t,revision=changeNo){
+  if(!t) throw Error("Drive tasdiqlamadi.");
+  localStorage.setItem(REV,t);
+  localStorage.setItem("xarajat_sync_ok",new Date().toISOString());
+  if(revision===changeNo){
+    localStorage.removeItem(DIRTY);localStorage.removeItem("xarajat_off");localStorage.removeItem("xarajat_review");
+  }else scheduleAutoSync();
+  renderNet();
+}
 async function driveUpload(){
   dStatus("⏳ Drive'ga saqlanmoqda…");
-  S.lastBackup = S.lastDrive = new Date().toISOString();
-  const body = JSON.stringify(backupObject());
+  const revision=changeNo, stamp=new Date().toISOString();
+  const body=JSON.stringify({...backupObject(),data:{...S,lastDrive:stamp,lastBackup:stamp}});
   let f;
   if (G.fileId){
     f = await gfetch(`https://www.googleapis.com/upload/drive/v3/files/${G.fileId}?uploadType=media&fields=id,modifiedTime`, {method:"PATCH", headers:{"Content-Type":"application/json"}, body}).then(r=>r.json());
@@ -2157,8 +2349,9 @@ async function driveUpload(){
     f = await gfetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,modifiedTime", {method:"POST", body:fd}).then(r=>r.json());
     G.fileId = f.id; localStorage.setItem("xarajat_drive_fid", f.id);
   }
-  synced(f.modifiedTime);
-  save(true); render();
+  if(!f.modifiedTime) throw Error("Drive javobi to‘liq emas.");
+  S.lastDrive=S.lastBackup=stamp;
+  save(true);synced(f.modifiedTime,revision);render();
 }
 
 // Ikki qurilmadagi ma'lumotni birlashtirish: yozuvlar id bo'yicha qo'shiladi, o'chirilganlari (S.del) ikkala tomonda ham o'chadi
@@ -2199,28 +2392,49 @@ function mergeData(L, R, localWins){
   out.lastDrive = [L.lastDrive, R.lastDrive].filter(Boolean).sort().pop();
   return out;
 }
-let syncing = null;
+let syncing = null, downloading=false;
 async function driveSync(){
+  if(downloading) return;
   if (syncing) return syncing;
+  if(localStorage.getItem("xarajat_review")==="1"){
+    if(!confirm("Tiklangan nusxani tekshirdingizmi? Drive bilan sinxronlash bulutdagi ma’lumotlarni o‘zgartirishi mumkin.")){
+      $("dAuto").checked=false;localStorage.setItem("xarajat_drive_auto","0");return;
+    }
+  }
   syncing = (async ()=>{
     dStatus("⏳ Drive bilan sinxronlanmoqda…");
     const remote = await findFile();
-    const dirty = localStorage.getItem(DIRTY) === "1";
+    let dirty = localStorage.getItem(DIRTY) === "1";
     if (remote && remote.modifiedTime !== localStorage.getItem(REV)){
       // Drive'dagi fayl boshqa qurilmada o'zgargan — avval uni olib, birlashtiramiz
       const j = await gfetch(`https://www.googleapis.com/drive/v3/files/${remote.id}?alt=media`).then(r=>r.json());
-      if (j && j.app==="xarajatlar" && j.data){
+      if(!validBackup(j)) throw Error("Drive nusxasi yaroqsiz. Faylga yozilmadi.");
+      dirty=localStorage.getItem(DIRTY)==="1";
+      {
         const merged = mergeData(JSON.parse(JSON.stringify(S)), j.data, dirty);
-        Object.keys(S).forEach(k=>delete S[k]); Object.assign(S, {cards:[], exp:[], inc:[], bills:[], paid:{}, goals:[], contrib:[], debts:[], debtPays:[], moves:[], bal:{}, tpls:[], budget:0, limits:{}}, merged);
-        if (!S.cats) S.cats = CATS.filter(c=>c!=="Boshqa").map(name=>({name, kw:KEYWORDS[name]||[]}));
-        $("budget").value = moneyStr(S.budget);
-        save(true); render();
+        const previous=JSON.stringify(S);
+        try{
+          replaceState(merged);
+          render();save(true);
+        }catch{
+          replaceState(JSON.parse(previous));
+          putLocal("xarajat_v1",previous);
+          render();
+          throw Error("Birlashtirish amalga oshmadi. Mahalliy holat qaytarildi.");
+        }
         if (!dirty){ synced(remote.modifiedTime); return; }
       }
     }
-    if (dirty || !remote) await driveUpload();
+    if(dirty || !remote){
+      const check=await findFile();
+      if(check?.id!==remote?.id || check?.modifiedTime!==remote?.modifiedTime){
+        scheduleAutoSync();
+        throw Error("Drive boshqa qurilmada o‘zgardi. Qayta sinxronlang.");
+      }
+      await driveUpload();
+    }else synced(remote.modifiedTime);
   })();
-  try { await syncing; } finally { syncing = null; driveIdle(); }
+  try { await syncing; } finally { syncing = null; driveIdle();renderNet(); }
 }
 async function connectAndSync(){
   try { if (!tokenOk()) await driveConnect(); await driveSync(); } catch(e){ driveErr(e); }
@@ -2229,25 +2443,32 @@ const driveErr = e => { driveIdle(); navigator.onLine ? dStatus("❌ " + e.messa
 $("dConnect").onclick = connectAndSync;
 $("dUpload").onclick = connectAndSync;
 $("dDownload").onclick = async ()=>{
+  if(syncing||downloading) return alert("Joriy sinxronlash tugashini kuting.");
+  downloading=true;
+  const revision=changeNo;
   try {
     if (!tokenOk()) await driveConnect();
     dStatus("⏳ Drive'dan o'qilmoqda…");
     const remote = await findFile();
     if (!remote){ driveIdle(); return alert("Drive'da hali zaxira nusxa yo'q. Avval \"Sinxronlash\"ni bosing."); }
     const j = await gfetch(`https://www.googleapis.com/drive/v3/files/${remote.id}?alt=media`).then(r=>r.json());
-    if (applyBackup(j)) synced(remote.modifiedTime);
+    if(revision!==changeNo) throw Error("O‘qish vaqtida yozuvlar o‘zgardi. Tiklash bekor qilindi.");
+    if (applyBackup(j,true)) synced(remote.modifiedTime);
     driveIdle();
-  } catch(e){ driveErr(e); }
+  } catch(e){ driveErr(e); } finally { downloading=false;renderNet(); }
 };
 // ===== Internetsiz ishlash =====
 const OFF_MSG = "📴 Internet yo'q. Yozuvlar shu qurilmada saqlanadi, Drive'ga internet qaytganda yuboriladi.";
 function renderNet(){
   const el = $("netWarn"), off = !navigator.onLine;
-  const wait = !off && localStorage.getItem("xarajat_off") === "1" && localStorage.getItem("xarajat_gcid") && location.protocol !== "file:";
+  const dirty=localStorage.getItem(DIRTY)==="1", last=localStorage.getItem("xarajat_sync_ok");
+  const wait=!off && dirty && localStorage.getItem("xarajat_gcid") && location.protocol!=="file:" && (!tokenOk()||!$("dAuto").checked||localStorage.getItem("xarajat_off")==="1");
+  $("syncInfo").textContent=(dirty?"Drive’ga yuborilmagan o‘zgarishlar bor. ":"Mahalliy o‘zgarishlar navbati bo‘sh. ")+(last?"Shu qurilmada oxirgi muvaffaqiyatli sinxronlash "+new Date(last).toLocaleString("ru-RU"):"Bu qurilmada tasdiqlangan sinxronlash vaqti yo‘q.");
+  $("syncInfo").style.color=dirty?"var(--amber)":"var(--mut)";
   el.style.display = off || wait ? "flex" : "none";
   if (off) el.innerHTML = `<span style="flex:1">📴 Internet yo'q. Yozuvlar shu qurilmada saqlanadi, bemalol yozavering.</span>`;
   else if (wait){
-    el.innerHTML = `<span style="flex:1">🔄 Internetsiz kiritilgan yozuvlar hali Drive'ga yuborilmagan.</span><button id="netSync">Sinxronlash</button>`;
+    el.innerHTML = `<span style="flex:1">🔄 Mahalliy o‘zgarishlar Drive’ga yuborilmagan.</span><button id="netSync">Sinxronlash</button>`;
     $("netSync").onclick = connectAndSync;
   }
 }
@@ -2265,7 +2486,7 @@ function scheduleAutoSync(){
   if (!tokenOk()){ dStatus("⚠️ Avto-saqlash to'xtab turibdi — \"Ulanish\"ni bosing (Google sessiyasi har 1 soatda tugaydi).", true); return; }
   clearTimeout(G.timer);
   dStatus("⏳ O'zgarishlar Drive'ga saqlanadi…");
-  G.timer = setTimeout(()=>driveSync().catch(driveErr), 1500);
+  G.timer = setTimeout(()=>{if($("dAuto").checked && tokenOk() && navigator.onLine) driveSync().catch(driveErr);}, 1500);
 }
 // Boshqa ilovadan / qurilmadan qaytganda Drive'dagi yangiliklarni olish
 document.addEventListener("visibilitychange", ()=>{
@@ -2835,6 +3056,7 @@ $("srNext").onclick = ()=>{ srShown += SR_PAGE; renderSearch(); };
 $("srClear").onclick = ()=>{ ["srText","srFrom","srTo",...SR_FILTERS].forEach(id=>$(id).value = ""); srGo(); };
 
 function render(){
+  renderSafety();
   renderBackupWarn();
   renderChart();
   renderCatChart();
@@ -2902,10 +3124,12 @@ function render(){
 }
 render();
 window._ready = true;
+if(localStorage.getItem("xarajat_v1")){snapshot();renderSafety();}
 // Ilova yarim tundan keyin ham ochiq qolsa — "bugun" yangilanadi, aks holda yangi yozuvlar kechagi sana bilan tushadi
 function rollDay(){
   const old = today, t = localDay(); if (t === old) return;
   today = t;
+  if(localStorage.getItem("xarajat_v1")) snapshot();
   ["eDate","iDate","dbDate","qaDate"].forEach(id=>{ if ($(id).value === old) $(id).value = t; });
   if ($("month").value === old.slice(0,7)) $("month").value = t.slice(0,7);
   render();
