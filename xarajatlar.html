@@ -401,6 +401,34 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
     #calMonth{font-size:15px}
     #calendar .calNav button{padding:6px 9px}
   }
+  #analytics{min-width:0;overflow-wrap:anywhere}
+  #analytics h3{font-size:16px;margin:0 0 8px}
+  #analytics summary{cursor:pointer;padding:12px 0;font-weight:600}
+  #analytics details{border-top:1px solid var(--line);margin-top:10px}
+  .aHead{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+  .aHead input{width:auto;max-width:100%;min-height:42px}
+  .aTools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;border-radius:13px;background:var(--field);margin:12px 0}
+  #analytics .aTools button{background:transparent;border:0;color:var(--mut);padding:8px 2px;min-height:40px;border-radius:10px}
+  #analytics .aTools [aria-pressed=true]{background:var(--btn);color:white;font-weight:600}
+  #aValues,.aCols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+  #aValues{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #aValues>div,.aPanel{border-radius:14px;background:var(--field);padding:14px}
+  #aValues b{display:block;font-size:clamp(16px,2vw,20px);font-variant-numeric:tabular-nums;margin:4px 0}
+  #analytics small{display:block;color:var(--mut);font-size:13px}
+  #analytics .aLine{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+  #analytics .aLine>span:last-child{text-align:right;max-width:55%}
+  #analytics progress{display:block;width:100%;height:9px;accent-color:var(--acc)}
+  #aScore{font-size:22px;color:var(--acc);font-weight:700}
+  #aTips{padding-left:20px;margin:6px 0}
+  #aTips li{margin:6px 0}
+  #aCats{max-height:365px;overflow:auto}
+  @media(max-width:760px){
+    #aValues{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+    .aCols{grid-template-columns:minmax(0,1fr)}
+    #aValues>div,.aPanel{padding:11px}
+    #analytics .aLine{font-size:14px}
+    #analytics .aHead input{font-size:16px}
+  }
 </style>
 </head>
 <body>
@@ -572,6 +600,35 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
     <div class="mut" style="margin-top:8px">Jamg'armaga qo'yilgan pul xarajat hisoblanmaydi — u balans ostida "jamg'armaga o'tkazildi" bo'lib ko'rinadi.</div>
   </section>
 
+  <section class="wide" id="analytics" data-tab="chart">
+    <div class="aHead"><h2>Moliyaviy tahlil</h2><input id="aDate" type="date" aria-label="Tahlil uchun sana"></div>
+    <div class="aTools" role="group" aria-label="Davr">
+      <button id="aDay">Kun</button><button id="aWeek">Hafta</button><button id="aMonth">Oy</button><button id="aYear">Yil</button>
+    </div>
+    <div id="aRange" class="mut" aria-live="polite"></div>
+    <div id="aValues"></div>
+    <div class="aCols">
+      <div class="aPanel"><h3>Xarajatlar dinamikasi</h3><small>Joriy summa va oldingi davrdan farqi</small><div id="aCats"></div></div>
+      <div class="aPanel"><h3>Moliyaviy salomatlik</h3>
+        <small id="aScoreMonth"></small><div id="aScore"></div><div id="aFactors"></div>
+        <details><summary>Ball qanday hisoblanadi?</summary>
+          <small>Bu ilovaning ichki ko‘rsatkichi. Faqat to‘liq yakunlangan, daromad qayd etilgan oy baholanadi. Mavjud mezonlar teng vaznda, har biri 0–100 ball.</small>
+          <p class="mut">Tejamkorlik uchun daromadning 20% i qolsa 100 ball. Kredit rejasining daromaddagi ulushi 0% dan 50% gacha oshganida ball 100 dan 0 gacha kamayadi. Byudjetga sig‘ilsa 100 ball, ikki baravar sarflansa 0. Jamg‘armaga sof badal daromadning 10% iga yetsa 100 ball.</p>
+          <small>Byudjet va kategoriya limitlari amaldagi sozlamalardan olinadi. Kreditlarga muddatli yoki umumiy summasi belgilangan xarajat rejalari kiradi. Qarz va hisoblararo o‘tkazmalar daromad yoki xarajatga kirmaydi.</small>
+        </details>
+      </div>
+    </div>
+    <h3>E’tibor berish kerak bo‘lgan xarajatlar</h3><ul id="aTips"></ul>
+    <details><summary>Eng katta 10 ta xarajat</summary><div id="aTop"></div></details>
+    <details><summary>Takroriy xaridlar va tejash imkoniyati</summary>
+      <small>Bir kategoriya va bir xil izoh bilan kamida ikki marta qayd etilgan xaridlar. Tejash misoli shu xaridlar soni yoki summasi 10% kamayganda hisoblanadi.</small>
+      <div id="aRepeat"></div>
+    </details>
+    <details><summary>Jamg‘arma maqsadlari prognozi</summary>
+      <small>Bugungi qoldiq va oxirgi uchtagacha to‘liq oydagi o‘rtacha sof badal. Boshlang‘ich mablag‘ sur’atga kirmaydi, yechilgan pul ayriladi.</small>
+      <div id="aGoals"></div>
+    </details>
+  </section>
   <section class="wide" id="calendar" data-tab="chart" aria-label="Moliyaviy kalendar">
     <div class="navHead"><h2>Moliyaviy kalendar</h2><button class="ghost" id="calToday">Bugun</button></div>
     <div class="calLayout">
@@ -1344,6 +1401,7 @@ $("moreOps").onclick=()=>openMobile("Menyu",[
   ["Maqsadlar","Jamg‘armalar",()=>mobileJump("goal","goalSec")],
   ["Hisoblar","Kartalar va naqd",()=>mobileJump("home","balSec")],
   ["Sozlamalar","Kategoriyalar va PIN",()=>mobileJump("set")],
+  ["Analitika","Davrlarni solishtirish",()=>mobileJump("chart","analytics")],
   ["Kalendar","Kunlik reja",()=>mobileJump("chart","calendar")],
   ["Himoya","Savat va zaxiralar",()=>mobileJump("set","safety")],
   ["Google Drive","Sinxronlash",()=>mobileJump("set","driveSec")]
@@ -3270,7 +3328,140 @@ let srT; ["srText","srMin","srMax"].forEach(id=>$(id).addEventListener("input", 
 $("srNext").onclick = ()=>{ srShown += SR_PAGE; renderSearch(); };
 $("srClear").onclick = ()=>{ ["srText","srFrom","srTo",...SR_FILTERS].forEach(id=>$(id).value = ""); srGo(); };
 
+// Tahlil tanlovi faqat ko‘rinishga tegishli. Asosiy oy yoki moliyaviy yozuvlarni o‘zgartirmaydi.
+let analysisPeriod="Month", analysisMonth="", analysisToday="";
+const analysisSum=list=>r2(list.reduce((s,x)=>s+x.amt,0));
+const analysisPct=n=>n==null?"—":String(Math.round(n*10)/10).replace(".",",")+"%";
+const analysisEnd=m=>m+"-"+dim(m);
+function analysisDates(date,kind,start){
+  const ym=date.slice(0,7), y=date.slice(0,4);
+  let a=date,b=date,p=calShift(date,-1),q=p;
+  if(kind==="Week"){
+    a=calShift(date,-((new Date(date+"T12:00:00").getDay()+6)%7));
+    b=calShift(a,6); p=calShift(a,-7); q=calShift(p,6);
+  }else if(kind==="Month"){
+    a=ym+"-01"; b=analysisEnd(ym); p=addMonths(ym,-1)+"-01"; q=analysisEnd(p.slice(0,7));
+  }else if(kind==="Year"){
+    a=y+"-01-01"; b=y+"-12-31"; p=(+y-1)+"-01-01";q=(+y-1)+"-12-31";
+  }
+  const ongoing=b>today;
+  if(ongoing){
+    b=today;
+    if(kind==="Week") q=calShift(b,-7);
+    else{
+      const prev=kind==="Year"?(+y-1)+today.slice(4,7):p.slice(0,7);
+      q=prev+"-"+String(Math.min(+today.slice(8),dim(prev))).padStart(2,"0");
+    }
+  }
+  return {a,b,p,q,ongoing,partial:!!start&&start>a,comparable:!!start&&start<=p};
+}
+function analysisStats(from,to){
+  const inside=x=>x.date>=from&&x.date<=to;
+  const rows=S.exp.filter(inside), inc=S.inc.filter(inside);
+  const linked=new Set(Object.values(S.paid||{}));
+  const categories=new Map(), repeat=new Map();
+  for(const x of rows){
+    categories.set(x.cat,r2((categories.get(x.cat)||0)+x.amt));
+    const note=srNorm(x.note||"").trim().replace(/\s+/g," ");
+    if(note&&!x.bill&&!linked.has(x.id)){
+      const key=JSON.stringify([x.cat,note]);
+      if(!repeat.has(key)) repeat.set(key,[]);
+      repeat.get(key).push(x);
+    }
+  }
+  const income=analysisSum(inc), expense=analysisSum(rows), net=r2(income-expense);
+  return {rows,income,expense,net,saving:income?100*net/income:null,categories,
+    repeated:[...repeat.values()].filter(g=>g.length>1).map(g=>({x:g[0],n:g.length,total:analysisSum(g)})).sort((x,y)=>y.total-x.total)};
+}
+function healthFor(ym,start){
+  const from=ym+"-01",to=analysisEnd(ym);
+  const {income,saving,expense}=analysisStats(start&&start>from?start:from,to<today?to:today);
+  const loans=S.bills.filter(b=>!isInc(b)&&(b.total||b.count)&&billActive(b,ym));
+  const planned=r2(loans.reduce((s,b)=>s+planAmt(b,ym),0));
+  const payments=S.contrib.filter(c=>!c.init&&c.date.startsWith(ym)&&c.date<=today);
+  const deposited=r2(payments.reduce((s,x)=>s+somFlow(x),0));
+  const complete=!!start && start<=from && to<today && income>0;
+  const factors=[];
+  const put=(name,value,score)=>factors.push({name,value,score:score===null?null:Math.round(Math.min(100,Math.max(0,score)))});
+  put("Tejamkorlik",analysisPct(saving),saving===null?null:saving*5);
+  const burden=income?planned/income*100:null;
+  put("Kredit yuklamasi",analysisPct(burden),burden===null?null:100-2*burden);
+  if(S.budget>0) put("Byudjet sarfi",analysisPct(expense/S.budget*100),200-100*expense/S.budget);
+  if(payments.length || S.goals.some(g=>!g.cur && (!g.created||g.created<=to))){
+    put("Sof badal · so‘m",income?analysisPct(100*deposited/income):"—",income?1000*deposited/income:null);
+  }
+  const score=complete?Math.round(factors.reduce((s,x)=>s+x.score,0)/factors.length):null;
+  return {score,factors,planned,burden};
+}
+function goalEstimate(g,start){
+  const ym=today.slice(0,7);
+  const months=monthKeys(addMonths(ym,-1),3).filter(m=>m+"-01">=(g.created||"") && m+"-01">=(start||""));
+  const rows=S.contrib.filter(c=>c.goal===g.id && c.date<=today);
+  const left=Math.max(0,r2(g.target-analysisSum(rows)));
+  const rate=months.length?analysisSum(rows.filter(x=>!x.init&&months.includes(x.date.slice(0,7))))/months.length:0;
+  const eta=rate>0&&left?addMonths(ym,Math.ceil(left/rate)):null;
+  return {left,rate,eta,count:months.length};
+}
+function renderAnalytics(){
+  const ym=$("month").value;
+  if(!ym) return;
+  if(analysisMonth!==ym || analysisToday!==today || !$("aDate").value){
+    analysisMonth=ym;analysisToday=today;
+    $("aDate").max=today;
+    $("aDate").value=ym<today.slice(0,7)?analysisEnd(ym):today;
+  }
+  const date=$("aDate").value;
+  const start=S.ledgerStart||[S.exp,S.inc,S.contrib].reduce((first,rows)=>rows.reduce((v,x)=>!v||x.date<v?x.date:v,first),"");
+  const d=analysisDates(date,analysisPeriod,start);
+  const from=d.partial?start:d.a;
+  const now=analysisStats(from,d.b), prev=d.comparable?analysisStats(d.p,d.q):null;
+  const range=(a,b)=>a===b?dmy(a):dmy(a)+" – "+dmy(b);
+  for(const k of ["Day","Week","Month","Year"]) $("a"+k).setAttribute("aria-pressed",String(k===analysisPeriod));
+  $("aRange").textContent=range(d.a,d.b)+(d.ongoing?" · davr davom etmoqda":"")+
+    (d.partial?" · hisob "+dmy(start)+" dan":"")+(prev?" · taqqoslash "+range(d.p,d.q):" · taqqoslash uchun tarix yetarli emas");
+  const delta=(v,o)=>o==null?"Taqqoslash yo‘q":v===o?"O‘zgarish yo‘q":(v>o?"+":"")+fmt(r2(v-o))+(o>0?" ("+analysisPct(100*(v-o)/o)+")":"");
+  const tile=(name,value,sub)=>`<div><small>${name}</small><b>${value}</b><small>${sub}</small></div>`;
+  const unknown=!start||start>d.b;
+  $("aValues").innerHTML=unknown?"Bu davr uchun ma’lumot yo‘q.":[["Daromad","income"],["Xarajat","expense"],["Balans","net"]].map(([name,k])=>tile(name,fmt(now[k]),delta(now[k],prev?.[k]))).join("")+
+    tile("Tejamkorlik",analysisPct(now.saving),prev?.saving!=null?"Oldin "+analysisPct(prev.saving):"Daromadga nisbatan");
+  const line=(name,sub,value,note="")=>`<div class="aLine"><span>${esc(name)}<small>${esc(sub)}</small></span><span><b>${esc(value)}</b><small>${esc(note)}</small></span></div>`;
+  const cats=[...new Set([...now.categories.keys(),...(prev?.categories.keys()||[])])].map(k=>{
+    const v=now.categories.get(k)||0, old=prev?.categories.get(k)||0;
+    return {k,v,old,diff:r2(v-old)};
+  }).sort((a,b)=>b.v-a.v);
+  $("aCats").innerHTML=cats.map(x=>line(x.k,now.expense?analysisPct(x.v/now.expense*100)+" ulush":"",fmt(x.v),delta(x.v,prev?x.old:null))+
+    `<progress aria-label="${esc(x.k)}" max="${now.expense||1}" value="${x.v}"></progress>`).join("")||"Xarajat qayd etilmagan.";
+  const month=date.slice(0,7), health=healthFor(month,start);
+  $("aScoreMonth").textContent=monthName(month)+" · kredit rejasi "+fmt(health.planned)+
+    (month===today.slice(0,7)?" · to‘liq oy rejasi hozirgacha tushgan daromadga solishtirilgan":"");
+  $("aScore").textContent=health.score===null?"Ball hali hisoblanmadi":health.score+" / 100";
+  $("aFactors").innerHTML=health.factors.map(x=>line(x.name,"",x.value,health.score===null?"":x.score+" ball")).join("")+
+    (health.score===null?"<small>To‘liq yakunlangan va daromadi bor oyni tanlang.</small>":"");
+  const tips=[];
+  const rise=prev&&[...cats].sort((a,b)=>b.diff-a.diff)[0];
+  if(rise?.diff>0) tips.push(rise.k+" xarajati oldingi davrdan "+fmt(rise.diff)+" ko‘p.");
+  if(analysisPeriod==="Month") for(const x of cats.filter(x=>S.limits[x.k]>0&&x.v>S.limits[x.k]).slice(0,3))
+    tips.push(x.k+" limiti "+fmt(x.v-S.limits[x.k])+" ga oshgan.");
+  if(now.net<0) tips.push("Qayd etilgan xarajatlar daromaddan "+fmt(-now.net)+" ko‘p.");
+  const repeat=now.repeated[0];
+  if(repeat) tips.push("“"+repeat.x.note+"” uchun "+repeat.n+" marta "+fmt(repeat.total)+" sarflangan. 10% kamaytirish "+fmt(repeat.total/10)+" tejaydi.");
+  if(!tips.length) tips.push(unknown?"Davr uchun yozuvlar yetarli emas.":cats.length?"Eng katta xarajat yo‘nalishi — "+cats[0].k+" · "+fmt(cats[0].v)+".":"Bu davrda xarajat yo‘q.");
+  $("aTips").innerHTML=tips.map(t=>"<li>"+esc(t)+"</li>").join("");
+  $("aTop").innerHTML=now.rows.slice().sort((a,b)=>b.amt-a.amt).slice(0,10).map((x,i)=>line((i+1)+". "+(x.note||x.cat),dmy(x.date)+" · "+x.cat,fmt(x.amt),recCard(x.card))).join("")||"Xarajat yo‘q.";
+  $("aRepeat").innerHTML=now.repeated.slice(0,10).map(g=>line(g.x.note,g.x.cat+" · "+g.n+" marta",fmt(g.total),"10% · "+fmt(g.total/10))).join("")||"Takroriy xarid topilmadi.";
+  $("aGoals").innerHTML=S.goals.map(g=>{
+    const m=goalEstimate(g,start);
+    return line(g.name,m.count?m.count+" oy · oyiga "+fmtC(m.rate,g.cur):"To‘liq oy yetarli emas",!m.left?"Erishildi":m.eta?monthName(m.eta):"Muddat noma’lum",
+      g.deadline?"Reja "+monthName(g.deadline)+(m.eta&&m.eta>g.deadline?" · kechikishi mumkin":""):"");
+  }).join("")||"Jamg‘arma maqsadi yo‘q.";
+}
+for(const k of ["Day","Week","Month","Year"]) $("a"+k).onclick=()=>{analysisPeriod=k;renderAnalytics();};
+$("aDate").onchange=()=>{
+  if(!$("aDate").value||$("aDate").value>today) $("aDate").value=today;
+  renderAnalytics();
+};
 function render(){
+  renderAnalytics();
   renderSafety();
   renderBackupWarn();
   renderChart();
