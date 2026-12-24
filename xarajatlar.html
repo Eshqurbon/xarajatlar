@@ -1144,7 +1144,11 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
       <div><label for="iAmt">Summa (so'm)</label><input type="text" id="iAmt" inputmode="decimal" autocomplete="off" class="money"></div>
     </div>
     <div class="row">
-      <div><label for="iSrc">Manba</label><input id="iSrc" list="srcList" placeholder="ro'yxatdan tanlang yoki yozing"><datalist id="srcList"></datalist></div>
+      <div><label for="iSrc">Manba</label>
+        <select id="iSrc"></select>
+        <input id="iSrcNew" hidden autocomplete="off" aria-label="Yangi manba nomi" placeholder="Yangi manba nomi" style="margin-top:6px">
+        <datalist id="srcList"></datalist>
+      </div>
       <div><label for="iCard">Qaysi kartaga</label><select id="iCard"></select></div>
     </div>
     <div class="row">
@@ -1435,6 +1439,7 @@ window.editRec = (kind, id)=>{
   const r = S[kind].find(x=>x.id===id), f = FORM[kind]; if (!r) return;
   if(r.fx){editFx(kind,r);return;}
   EDIT[kind] = id;
+  if(kind==="inc") $("iSrcNew").hidden=true;
   $(f.date).value = r.date; $(f.amt).value = moneyStr(r.amt); $(f.k).value = r[f.key]; $(f.card).value = r.card || ""; $(f.note).value = r.note || "";
   $(f.btn).textContent = "Yangilash"; $(f.cancel).hidden = false;
   const sec = $(f.btn).closest("section"); sec.classList.add("editing"); reveal(sec); sec.scrollIntoView({behavior:"smooth", block:"center"});
@@ -1455,13 +1460,26 @@ function updateRec(kind, fields){
 $("cancelExp").onclick = ()=>endEdit("exp");
 $("cancelInc").onclick = ()=>endEdit("inc");
 
+$("iSrc").onchange=()=>{
+  const input=$("iSrcNew");
+  input.hidden=$("iSrc").selectedIndex!==1;
+  if(!input.hidden) input.focus();
+};
 $("addInc").onclick = ()=>{
   const amt = num($("iAmt").value);
   if (!(amt>0)) return alert("Summani kiriting.");
-  const fields = {date:$("iDate").value||today, amt, src:$("iSrc").value.trim()||"Boshqa", card:$("iCard").value, note:$("iNote").value.trim()};
+  const custom=$("iSrc").selectedIndex===1;
+  const src=(custom?$("iSrcNew"):$("iSrc")).value.trim();
+  if(custom && !src){ $("iSrcNew").focus(); return alert("Yangi manba nomini kiriting."); }
+  const fields = {date:$("iDate").value||today, amt, src:src||"Boshqa", card:$("iCard").value, note:$("iNote").value.trim()};
   if (EDIT.inc) updateRec("inc", fields);
   else { S.inc.push({id:uid(), ...fields, time:nowTime()}); $("iAmt").value = $("iNote").value = ""; }
   save(); render();
+  if(custom){
+    $("iSrc").value=src;
+    $("iSrcNew").value="";
+    $("iSrcNew").hidden=true;
+  }
 };
 window.delInc = id=>{
   recycle("inc",id);
@@ -4379,6 +4397,13 @@ function render(){
   for (const id of ["eCard","iCard","dbCard"]){ const v = $(id).value; $(id).innerHTML = (id === "dbCard" && $("dbCur").value ? USD_KEEP : "") + cardOpts; if ([...$(id).options].some(o=>o.value===v)) $(id).value = v; }
   const srcs = [...new Set([...INC_SRC, ...S.inc.map(x=>x.src)])];
   $("srcList").innerHTML = srcs.map(s=>`<option value="${esc(s)}">`).join("");
+  const source=$("iSrc"), draft=$("iSrcNew");
+  const selected=source.value, writing=source.selectedIndex===1;
+  source.innerHTML='<option value="">Manbani tanlang</option><option value="">＋ Yangi manba</option>'+
+    srcs.filter(Boolean).map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join("");
+  if(writing) source.selectedIndex=1;
+  else source.value=srcs.includes(selected)?selected:"";
+  draft.hidden=!writing;
 
   $("pdfMonth").textContent = monthName(ym);
   const curInc = S.inc.filter(x=>x.date.startsWith(ym));
