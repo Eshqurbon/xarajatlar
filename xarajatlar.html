@@ -286,6 +286,11 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
     #moreMonth,#srNext{width:100%;margin-top:10px}
     #salaryBox .row{grid-template-columns:minmax(0,1fr)}
   }
+  .ledgerLine{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+  .ledgerLine button{min-height:42px}
+  #salaryPlan:not(:empty){padding:14px;border-radius:14px;background:var(--field);border:1px solid var(--line)}
+  #salaryPlan progress{width:100%;accent-color:var(--green)}
+  #debtLog:empty{display:none}
 </style>
 </head>
 <body>
@@ -351,6 +356,11 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
   <section class="wide" id="billSec" data-tab="pay">
     <h2>⏰ Oylik to'lovlar va daromadlar</h2>
     <div id="salaryPlan"></div>
+    <details><summary>Hisob boshlanishi va oldingi to‘lovlar</summary>
+      <div class="row"><div><label for="ledgerStart">Hisob boshlangan kun</label><input type="date" id="ledgerStart"></div><button id="startSave">Sanani saqlash</button></div>
+      <div class="mut">Boshlanish oyida avval to‘langan doimiy hisoblarni belgilang. Yangi xarajat yozilmaydi, hisobdagi pul o‘zgarmaydi. Mavjud yozuvlar saqlanadi.</div>
+      <div id="priorBills"></div>
+    </details>
     <details id="salaryBox"><summary>Avans va oylikni rejalash</summary>
       <p class="mut">Har oy 20-kuni ⅓ avans, keyingi oyning 7-kuni qoldiq. Dam olish kuniga to‘g‘ri kelsa, oldingi juma. Pul tushganda “Tushdi”ni bosing.</p>
       <div class="row">
@@ -382,7 +392,7 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
       <div style="overflow-x:auto"><table id="schedTbl"></table></div>
       <div class="mut" style="margin-top:6px">Bank jadvalida biror oyning summasi boshqacha bo'lsa, o'sha qatordagi ✏️ ni bosib o'zgartiring.</div>
     </div>
-    <div class="mut" style="margin-top:8px">"To'landi" — to'lov xarajatlarga, "Tushdi" — pul daromadlarga yoziladi (summani o'zgartirish mumkin). Oylik ikki qismda tushsa, ikkita daromad qo'shing: masalan "Avans" 20-kuni va "Oylik qolgani" 7-kuni. Eslatma vosita ochilganda ko'rinadi; vosita yopiq bo'lganda ham telefoningiz eslatishi uchun 📅 tugmasi bilan Google Kalendarga qo'shing.</div>
+    <div class="mut" style="margin-top:8px">"To'landi" — to'lov xarajatlarga, "Tushdi" — pul daromadlarga yoziladi (summani o'zgartirish mumkin). Avans va oylik rejasi bo‘lsa, ularni yana alohida rejalashtirmang. Eslatma vosita ochilganda ko'rinadi; vosita yopiq bo'lganda ham telefoningiz eslatishi uchun 📅 tugmasi bilan Google Kalendarga qo'shing.</div>
   </section>
 
   <section class="wide" id="debtSec" data-tab="pay">
@@ -401,7 +411,7 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
     </div>
     <div id="dbRate" class="rate" hidden></div>
     <div id="debts"></div>
-    <div class="mut" style="margin-top:8px">Qarz daromad yoki xarajat hisoblanmaydi, shuning uchun balansni o'zgartirmaydi. Bank krediti kabi har oy to'lanadigan qarzni yuqoridagi "Oylik to'lovlar"ga qo'shing.</div>
+    <div class="mut" style="margin-top:8px">Qarz karta yoki naqd qoldig‘ini o‘zgartiradi. Daromad va xarajatga kirmaydi. Qaytimni shu yerda bir marta belgilang. Tarixi Yozuvlar → Qarz harakatlarida. Bank krediti kabi har oy to'lanadigan qarzni yuqoridagi "Oylik to'lovlar"ga qo'shing.</div>
   </section>
 
   <section class="wide" id="goalSec" data-tab="goal">
@@ -527,6 +537,7 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
     <table id="srList" class="recs"></table>
     <button class="ghost" id="srNext" hidden style="margin-top:8px"></button>
   </section>
+  <section class="wide" data-tab="rec" id="debtLog"></section>
   <section class="wide" data-tab="rec" id="monthRecords">
     <h2 id="recordsTitle">Shu oy yozuvlari</h2>
     <div class="phoneRows" id="monthPhone"></div>
@@ -954,7 +965,7 @@ window.setBillTotal = id=>{
   b.u = Date.now(); save(); render();
 };
 // Oyning rejadagi summasi: bank jadvali bo'yicha alohida kiritilgan bo'lsa — o'sha, aks holda oylik summa
-const planAmt = (b, ym) => (b.plan && b.plan[ym] != null) ? b.plan[ym] : b.amt;
+const basePlan = (b, ym) => (b.plan && b.plan[ym] != null) ? b.plan[ym] : b.amt;
 let SCHED = null;                                   // ochiq turgan to'lov jadvali (bill id)
 window.openSched = id=>{ SCHED = id; renderSched(); reveal($("schedBox")); $("schedBox").scrollIntoView({behavior:"smooth", block:"start"}); };
 window.editPlan = (id, ym)=>{
@@ -1045,7 +1056,54 @@ $("addSalary").onclick=()=>{
   $("salaryTotal").value="";
   save();render();
 };
+function planAmt(b,ym){
+  if (b.salary!=="balance") return basePlan(b,ym);
+  const work=addMonths(ym,-1);
+  const advance=S.bills.find(x=>x.salary==="advance" && billActive(x,work));
+  if (!advance) return basePlan(b,ym);
+  const actual=isPaid(advance,work);
+  return actual ? Math.max(0,r2(basePlan(b,ym)+basePlan(advance,work)-actual.amt)) : basePlan(b,ym);
+}
+function ledgerLine(box,label,action,handler){
+  const line=document.createElement("div");
+  line.className="ledgerLine";
+  line.textContent=label;
+  if(action){
+    const btn=document.createElement("button");
+    btn.textContent=action; btn.onclick=handler;
+    line.append(btn);
+  }
+  box.append(line);
+}
+$("startSave").onclick=()=>{
+  const date=$("ledgerStart").value;
+  if (!date || date>today) return alert("Boshlanish sanasini tekshiring.");
+  S.ledgerStart=date; save(); render();
+};
+function renderPrior(ym){
+  const box=$("priorBills");
+  box.replaceChildren();
+  $("ledgerStart").value=S.ledgerStart||"";
+  if (!S.ledgerStart) return;
+  for(const b of S.bills){
+    if(isInc(b)||b.count||b.total||!billActive(b,ym)) continue;
+    const old=b.prior?.[ym];
+    if(!old && (ym!==S.ledgerStart.slice(0,7)||isPaid(b,ym))) continue;
+    ledgerLine(box,b.name+" · "+fmt(planAmt(b,ym)),old?"Belgini olish":"Avval to‘langan",()=>{
+      const date=old?null:prompt("Haqiqiy to‘lov sanasi (YYYY-MM-DD). Hisob boshlanishidan oldingi kunni kiriting.",dueDate(b,ym));
+      if(!old && !date) return;
+      if(!old && (!/^\d{4}-\d{2}-\d{2}$/.test(date)||!date.startsWith(ym+"-")||date>=S.ledgerStart||+date.slice(8)<1||+date.slice(8)>dim(ym))) return alert("Shu oyda hisob boshlanishidan oldingi sanani kiriting.");
+      if(!confirm(b.name+" · "+(old?"Belgi olib tashlansinmi?":"Avval to‘langan deb belgilansinmi?")+" Qoldiq o‘zgarmaydi.")) return;
+      b.prior={...b.prior,[ym]:date}; b.u=Date.now(); save();render();
+    });
+  }
+}
+function availableIncome(ym){
+  const used=new Set(S.bills.filter(isInc).map(x=>S.paid[x.id+"|"+ym]));
+  return S.inc.filter(x=>x.date.startsWith(ym)&&!used.has(x.id));
+}
 function renderSalary(ym){
+  renderPrior(ym);
   const box=$("salaryPlan");
   box.replaceChildren();
   const parts=S.bills.filter(b=>b.salary).map(b=>{
@@ -1054,24 +1112,42 @@ function renderSalary(ym){
   }).filter(x=>billActive(x.b,x.month)).sort((a,b)=>a.month.localeCompare(b.month));
   if (!parts.length) return;
   const title=document.createElement("b");
-  title.textContent=monthName(ym)+" uchun ish haqi · "+fmt(parts.reduce((s,x)=>s+planAmt(x.b,x.month),0));
+  const total=parts.reduce((s,x)=>s+basePlan(x.b,x.month),0);
+  const got=r2(parts.reduce((s,x)=>s+(x.paid?.amt||0),0));
+  title.textContent=monthName(ym)+" uchun ish haqi · "+fmt(total);
   box.append(title);
   for (const {b,month,paid} of parts){
-    const line=document.createElement("div");
-    line.textContent=b.name+" · "+dmy(dueDate(b,month))+" · "+fmt(planAmt(b,month))+(paid?" ✓ "+dmy(paid.date):"");
-    box.append(line);
+    const date=dmy(dueDate(b,month));
+    ledgerLine(box,b.name+" · "+date+" · reja "+fmt(basePlan(b,month))+
+      (paid?" · ✓ "+dmy(paid.date)+" da "+fmt(paid.amt):" · kutilmoqda "+fmt(planAmt(b,month))));
+    if(paid || month>today.slice(0,7)) continue;
+    const choices=availableIncome(month).sort((a,c)=>Number(c.src===b.cat)-Number(a.src===b.cat));
+    if(choices.length){
+      const select=document.createElement("select");
+      select.setAttribute("aria-label",b.name+" uchun tushum");
+      select.innerHTML=choices.map((x,i)=>`<option value="${i}">${esc(dmy(x.date)+" · "+fmt(x.amt)+" · "+x.src+" · "+accLabel(x.card))}</option>`).join("");
+      box.append(select);
+      ledgerLine(box,"Yangi pul qo‘shilmaydi","Mavjud tushumni bog‘lash",()=>{
+        const x=choices[+select.value];
+        if(!x || isPaid(b,month)||!availableIncome(month).includes(x)) return;
+        if(!confirm(b.name+" uchun "+dmy(x.date)+" dagi "+fmt(x.amt)+" bog‘lansinmi?")) return;
+        for(const k of Object.keys(S.paid)) if(S.paid[k]===x.id) delete S.paid[k];
+        S.paid[b.id+"|"+month]=x.id;save();render();
+      });
+    }
   }
-  const sum=document.createElement("div");
-  sum.textContent="Jami tushdi: "+fmt(parts.reduce((s,x)=>s+(x.paid?.amt||0),0));
-  box.append(sum);
+  const bar=document.createElement("progress");
+  bar.max=total;bar.value=got; box.append(bar);
+  ledgerLine(box,"Jami tushdi: "+fmt(got)+" · "+(got>total?"Rejadan ortiq ":"Qoldiq ")+fmt(Math.abs(r2(total-got))));
 }
 const salaryLabel=(b,ym)=>b.salary ? dmy(dueDate(b,ym))+" · "+monthName(b.salary==="balance"?addMonths(ym,-1):ym)+" uchun" : "har oy "+b.day+"-kuni";
 const dayDiff = (a, b) => Math.round((new Date(a) - new Date(b)) / 864e5);
 // b.kind === "inc" — kutiladigan daromad (oylik, avans); aks holda — to'lov
 const isInc = b => b.kind === "inc";
-const isPaid = (b, ym) => { const id = S.paid[b.id+"|"+ym]; return id && (isInc(b) ? S.inc : S.exp).find(x=>x.id===id); };
+const isPaid = (b, ym) => { if(b.prior?.[ym]) return {prior:true,date:b.prior[ym],amt:planAmt(b,ym)}; const id = S.paid[b.id+"|"+ym]; return id && (isInc(b) ? S.inc : S.exp).find(x=>x.id===id); };
 function billStatus(b, ym){
   const p = isPaid(b, ym), inc = isInc(b);
+  if (p?.prior) return {k:"paid",t:"✓ Hisobdan oldin · "+dmy(p.date)};
   if (p) return {k:"paid", t:`✅ ${inc?"Tushdi":"To'landi"} · ${dfmt(p)}`};
   const due = dueDate(b, ym), cur = today.slice(0,7);
   if (ym < cur) return {k:"late", t: inc ? "⚪ Kiritilmagan" : `🔴 To'lanmagan${b.fine ? ` · ${-dayDiff(due, today)} kun kechikdi${fineText(b, -dayDiff(due, today))}` : ""}`};
@@ -1101,8 +1177,11 @@ window.payBill = id=>{
   const b = S.bills.find(x=>x.id===id), ym = $("month").value;
   const inc = isInc(b);
   // Shu oyda qo'lda kiritilgan mos yozuv bo'lsa — ikkinchi marta yozmasdan, o'shani bog'lash
+  if(isPaid(b,ym)) return;
+  if(b.salary && availableIncome(ym).some(x=>x.src===b.cat) &&
+    !confirm("Shu oyda mos daromad bor. Mavjud tushumni bog‘lash uchun Bekor tugmasini bosib, ish haqi bo‘limiga o‘ting. OK faqat alohida yangi tushum uchun.")) return;
   const linked = new Set(Object.values(S.paid));
-  const cand = (inc ? S.inc : S.exp).filter(x=>x.date.startsWith(ym) && !linked.has(x.id) && (inc ? x.src : x.cat)===b.cat)
+  const cand = !b.salary && (inc ? S.inc : S.exp).filter(x=>x.date.startsWith(ym) && !linked.has(x.id) && (inc ? x.src : x.cat)===b.cat)
     .sort((x,y)=>Math.abs(x.amt-b.amt)-Math.abs(y.amt-b.amt))[0];
   if (cand && confirm(`Bu oyda ${cand.date.slice(8)}.${cand.date.slice(5,7)} da "${b.cat}" bo'yicha ${fmt(cand.amt)} allaqachon kiritilgan${cand.note?` (${cand.note})`:""}.\n\nOK — shu yozuvni "${b.name}" ga bog'lash\nBekor — yangi yozuv qo'shish`)){
     S.paid[b.id+"|"+ym] = cand.id; save(); render(); return;
@@ -1151,6 +1230,7 @@ window.delBill = id=>{
     S.bills=S.bills.filter(x=>!x.salary); save(); render(); return;
   }
   if (!confirm(`"${b.name}" ro'yxatdan o'chirilsinmi? Oldin kiritilgan ${isInc(b)?"daromadlar":"xarajatlar"} qoladi.`)) return;
+  for(const key of Object.keys(S.paid)) if(key.startsWith(id+"|")) delete S.paid[key];
   S.bills = S.bills.filter(x=>x.id!==id); tomb(id); save(); render();
 };
 // Google Kalendarga har oy takrorlanadigan, kun bo'yi davom etadigan voqea
@@ -1444,11 +1524,14 @@ window.editDebt = id=>{
 window.payDebt = async id=>{
   const d = S.debts.find(x=>x.id===id); if (!d) return;
   const left = debtLeft(d), isIn = d.dir==="in";
-  const r = await askMoney({title:`${d.name} — qancha ${isIn ? "qaytardingiz" : "qaytardi"}?`, hint:`Qolgan qarz: ${fmtC(left, d.cur)}`, amt:left, cur:d.cur,
+  const r = await askMoney({title:`${d.name} — qancha ${isIn ? "qaytardingiz" : "qaytardi"}?`, hint:`Qolgan qarz: ${fmtC(left, d.cur)}. ${isIn?"Pul chiqqan":"Pul tushgan"} hisobni tanlang. Alohida ${isIn?"xarajat":"daromad"} kiritmang.`, amt:left, cur:d.cur,
     from:{label:isIn ? "Qaysi kartadan" : "Qaysi kartaga", value:d.card || ""},
     check: r=>!(r.amt>0) ? "Summani kiriting." : r.amt > left ? `Qolgan qarz ${fmtC(left, d.cur)} — undan ko'p kiritib bo'lmaydi.` : ""});
   if (!r) return;
   const amt = r.amt, p = {id:uid(), debt:id, date:today, time:nowTime(), amt, card:r.from, ...(d.cur ? {cur:d.cur, som:r.som} : {})};
+  if(!S.debts.includes(d)||amt>debtLeft(d)) return alert("Qarz yangilandi. Qoldiqni tekshiring.");
+  if((isIn?S.exp:S.inc).some(x=>x.date===today&&x.amt===somFlow(p)) &&
+    !confirm("Bugun shu summada "+(isIn?"xarajat":"daromad")+" bor. Bu boshqa operatsiya bo‘lsa, davom eting. Aks holda Bekor tugmasini bosing.")) return;
   S.debtPays.push(p); save(); render();
   toast(amt === left ? `✓ ${esc(d.name)} — qarz yopildi` : `✓ ${fmtC(amt, d.cur)} · ${esc(d.name)}`, ()=>dropDebtPay(p.id));
 };
@@ -1468,6 +1551,38 @@ window.delDebt = id=>{
 function debtDueText(d){
   const n = dayDiff(d.due, today);
   return n < 0 ? `${-n} kun kechikdi` : n === 0 ? "bugun" : `${n} kun qoldi`;
+}
+function renderDebtLog(ym){
+  const box=$("debtLog");
+  box.replaceChildren();
+  const debts=new Map(S.debts.map(d=>[d.id,d]));
+  const events=[];
+  for(const x of [...S.debts,...S.debtPays]){
+    if(!x.date.startsWith(ym)) continue;
+    const d=x.debt?debts.get(x.debt):x;
+    if(!d) continue;
+    const incoming=x.debt?d.dir!=="in":d.dir==="in";
+    const kind=x.debt?(incoming?"Qaytardi":"Qaytardim"):(incoming?"Qarz oldim":"Qarz berdim");
+    events.push({x,d,incoming,kind});
+  }
+  if(!events.length) return;
+  const log=document.createElement("details"), head=document.createElement("summary");
+  head.textContent="Qarz harakatlari · "+monthName(ym)+" · "+events.length+" ta · "+fmt(debtFlow(ym));
+  log.append(head);box.append(log);
+  for(const {x,d,incoming,kind} of events.sort((a,b)=>newest(a.x,b.x))){
+    const label=kind+" · "+d.name+" · "+dfmt(x)+" · "+(x.card==="-"?"USD":accLabel(x.card));
+    ledgerLine(log,label,(incoming?"+":"−")+fmtC(x.amt,x.cur),()=>goDebts());
+    const matches=(incoming?S.inc:S.exp).filter(r=>r.date===x.date && r.amt===somFlow(x));
+    for(const r of matches){
+      log.open=true;
+      ledgerLine(log,"Takror bo‘lishi mumkin · "+(incoming?"Daromad":"Xarajat")+" · "+accLabel(r.card)+" · "+(r.note||r.cat||r.src)+" · "+fmt(r.amt),"Tekshirish",()=>{
+        $("srText").value=r.note||String(r.amt);
+        for(const id of SR_FILTERS) $(id).value="";
+        $("srPer").value="month"; $("srType").value=incoming?"inc":"exp";srGo();
+        $("srSec").scrollIntoView({block:"start"});
+      });
+    }
+  }
 }
 function renderDebts(){
   const open = S.debts.filter(d=>debtLeft(d)>0), closed = S.debts.filter(d=>!debtLeft(d));
@@ -1529,7 +1644,7 @@ function renderBillSum(ym, list){
 
   const tile = (ic, title, val, sub, col="") => `<div class="bs-t"><div class="bs-l">${ic} ${title}</div><div class="bs-v" style="${col ? `color:${col}` : ""}">${val}</div><div class="bs-s">${sub}</div></div>`;
   const tiles = [
-    I.n ? tile("💰", "Bu oy daromad", fmt(I.dsum), `kutilgan ${fmt(I.tot)}${I.left ? ` · yana ${fmt(I.left)} kutilmoqda` : " · hammasi tushdi ✓"}`, "var(--green)") : "",
+    I.n ? tile("💰", "Rejaga bog‘langan daromad", fmt(I.dsum), `kutilgan ${fmt(I.tot)}${I.left ? ` · yana ${fmt(I.left)} kutilmoqda` : " · hammasi tushdi ✓"}`, "var(--green)") : "",
     P.n ? tile("💳", "Bu oy to'lanishi kerak", fmt(P.left), `${P.dn}/${P.n} ta to'landi · jami ${fmt(P.tot)}`, P.left ? "" : "var(--green)") : "",
     loans.length ? tile("🧾", "Umumiy qarz", fmt(totLeft), `${loans.length} ta kredit · to'langan ${fmt(totPaid)}`, "var(--red)") : "",
     loans.length ? tile("📅", "Oyiga kredit to'lovi", fmt(loanMonth(lm)), `${lm === ym ? monthName(lm) : monthName(lm) + " dan"}${peak.m && peak.sum > loanMonth(lm) ? ` · eng ko'p: ${monthName(peak.m)} — ${fmt(peak.sum)}` : ""}`) : "",
@@ -1582,7 +1697,7 @@ function renderBills(){
           return `<div style="margin-top:4px;font-size:13px">${lf>0 ? `Qoldi: <b>${fmt(lf)}</b>` : `<b style="color:var(--green)">✅ To'liq to'landi</b>`} <span class="mut">· to'landi ${fmt(pd)} / ${fmt(b.total)}</span></div>
           <div style="background:var(--line);border-radius:4px;margin-top:3px;height:6px;max-width:320px"><div style="height:6px;border-radius:4px;width:${pc.toFixed(1)}%;background:var(--green)"></div></div>`; })() : ""}</td>
         <td class="n" style="white-space:nowrap;${inc?"color:var(--green)":""}">${inc?"+":""}${fmt(paid ? isPaid(b,ym).amt : planAmt(b,ym))}<div style="font-size:13px;color:${col}">${st.t}</div></td>
-        <td style="white-space:nowrap;text-align:right">${paid ? `<button class="ghost" onclick="unpayBill('${b.id}')" title="Belgini bekor qilish">↩️</button>` : inc ? `<button onclick="payBill('${b.id}')">Tushdi</button>` : `<button onclick="payBill('${b.id}')" style="background:var(--btn-g);border-color:var(--btn-g)">To'landi</button>`}
+        <td style="white-space:nowrap;text-align:right">${b.prior?.[ym] ? "" : paid ? `<button class="ghost" onclick="unpayBill('${b.id}')" title="Belgini bekor qilish">↩️</button>` : inc ? `<button onclick="payBill('${b.id}')">Tushdi</button>` : `<button onclick="payBill('${b.id}')" style="background:var(--btn-g);border-color:var(--btn-g)">To'landi</button>`}
           ${b.count && !inc ? `<button class="ghost" onclick="openSched('${b.id}')" title="To'lov jadvali">📋</button>` : ""}
           ${inc ? "" : `<button class="ghost" onclick="setBillTotal('${b.id}')" title="Umumiy summa (qarz) — qancha qolganini ko'rish uchun">🧾</button>`}
           <button ${b.salary?"hidden":""} class="ghost" onclick="window.open(calLink(S.bills.find(x=>x.id==='${b.id}')),'_blank','noopener')" title="Google Kalendarga eslatma qo'shish">📅</button>
@@ -2099,7 +2214,7 @@ function reportHtml(ym){
   const exp = S.exp.filter(x=>x.date.startsWith(ym)), inc = S.inc.filter(x=>x.date.startsWith(ym));
   const tE = exp.reduce((s,x)=>s+x.amt,0), tI = inc.reduce((s,x)=>s+x.amt,0), bal = tI - tE;
   const pk = addMonths(ym, -1), prevE = S.exp.filter(x=>x.date.startsWith(pk)).reduce((s,x)=>s+x.amt,0);
-  const days = ym === today.slice(0,7) ? +today.slice(8) : dim(ym);
+  const days = Math.max(1,(ym === today.slice(0,7) ? +today.slice(8) : dim(ym)) - (S.ledgerStart?.startsWith(ym) ? +S.ledgerStart.slice(8)-1 : 0));
   const toGoals = S.contrib.filter(c=>!c.init && c.date.startsWith(ym)).reduce((s,c)=>s+somFlow(c),0);
   const pct = (v,t) => t ? Math.round(v/t*100) + "%" : "—";
   const kpi = (l,v,c="") => `<div class="k"><div class="l">${l}</div><div class="v" style="color:${c}">${v}</div></div>`;
@@ -2376,7 +2491,7 @@ function render(){
   const [y,m] = ym.split("-").map(Number);
   const daysInMonth = new Date(y,m,0).getDate();
   const isCur = ym === today.slice(0,7);
-  const days = isCur ? +today.slice(8,10) : daysInMonth;
+  const days = Math.max(1,(isCur ? +today.slice(8,10) : daysInMonth) - (S.ledgerStart?.startsWith(ym) ? +S.ledgerStart.slice(8)-1 : 0));
   const prevYm = new Date(y,m-2,1); const pk = `${prevYm.getFullYear()}-${String(prevYm.getMonth()+1).padStart(2,"0")}`;
   const prevTotal = S.exp.filter(x=>x.date.startsWith(pk)).reduce((s,x)=>s+x.amt,0);
 
@@ -2409,7 +2524,7 @@ function render(){
   showMonthRows();
   renderSearch();
   renderBills(); if (SCHED) renderSched();
-  renderDebts(); renderRate(); renderBal(); renderForecast(); renderTpls();
+  renderDebtLog(ym); renderDebts(); renderRate(); renderBal(); renderForecast(); renderTpls();
   $("payDot").hidden = $("billWarn").style.display === "none" && $("debtWarn").style.display === "none";
   renderGoals();
 }
