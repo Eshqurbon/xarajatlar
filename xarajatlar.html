@@ -339,6 +339,19 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
     #tabbar button.on{background:transparent;color:var(--acc)}
     #toast{right:12px}
   }
+  #cycle{border-radius:16px;min-width:0}
+  #cycle .cycleGrid{display:grid;grid-template-columns:1.15fr 1fr;gap:20px}
+  #cycle h2{margin:0 0 6px}
+  #cycle strong{font-size:clamp(21px,4vw,28px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+  #cycle progress{display:block;width:100%;height:12px;accent-color:var(--acc);margin:10px 0}
+  #cycle progress.over{accent-color:var(--red)}
+  #cycle .dueLine{display:flex;width:100%;gap:8px;align-items:center;justify-content:space-between;background:none;color:var(--ink);border:0;border-bottom:1px solid var(--line);padding:10px 0;text-align:left;overflow-wrap:anywhere;min-height:44px}
+  #cycle .dueLine b{text-align:right;max-width:55%;flex-shrink:0}
+  #cycle small{display:block;color:var(--mut)}
+  #cycle summary{cursor:pointer;padding:10px 0 0;color:var(--acc)}
+  #cycleTip{margin-top:10px;font-size:14px}
+  #cycleMath{margin-top:8px;line-height:1.65}
+  @media(max-width:760px){#cycle .cycleGrid{grid-template-columns:minmax(0,1fr);gap:16px}}
 </style>
 </head>
 <body>
@@ -378,7 +391,21 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
   <section class="wide phoneHome" id="mobileOverview" data-tab="home">
     <div class="navHead"><small id="cashTitle">Jami mavjud pul</small><button id="toAccounts">Hisoblar</button></div>
     <strong id="cashNow"></strong>
-    <div class="dayPair"><div><small>Bugungi xarajat</small><strong id="todaySpent"></strong></div><div><small>Kunlik tavsiya</small><strong id="dailyCap"></strong></div></div>
+    <div class="dayPair"><div><small>Bugungi xarajat</small><strong id="todaySpent"></strong></div><div><small>Bugungi limit</small><strong id="dailyCap"></strong></div></div>
+  </section>
+  <section class="wide" id="cycle" data-tab="home" hidden>
+    <div class="cycleGrid">
+      <div>
+        <h2 id="cycleTitle">Bugungi reja</h2>
+        <div id="cycleDate" class="mut"></div>
+        <strong id="cycleLeft"></strong>
+        <progress id="cycleBar" aria-label="Bugungi limitdan foydalanish"></progress>
+        <div id="cycleUse" class="mut"></div>
+        <div id="cycleTip"></div>
+      </div>
+      <div><h2>Yaqin 7 kun</h2><div class="mut" id="weekSum"></div><div id="weekItems"></div></div>
+    </div>
+    <details><summary>Limit qanday hisoblandi?</summary><div class="mut" id="cycleMath"></div></details>
   </section>
   <section class="wide" id="tplHome" data-tab="home" hidden>
     <h2>⚡ Tezkor shablonlar</h2>
@@ -1055,15 +1082,8 @@ $("salaryBox").ontoggle=()=>{
   $("salaryMonth").value=salaryDefaultMonth(a);
   fillSalaryForm(a);
 };
-function renderSalarySettings(){
-  const pair=S.bills.filter(b=>b.salary), a=pair.find(b=>b.salary==="advance");
-  const next=$("salaryNext");
-  next.hidden=!a;
-  $("salarySettings").textContent=a?"⚙ Ish haqi sozlamalari":"Avans va oylikni rejalash";
-  $("salaryFromLabel").textContent=a?"Qaysi ish oyidan boshlab?":"Birinchi ish oyi";
-  $("salaryMonth").min=a?(a.from>today.slice(0,7)?a.from:today.slice(0,7)):"";
-  $("addSalary").textContent=a?"O‘zgarishlarni saqlash":"Har oyga reja qo‘shish";
-  if(!a) return;
+function nextSalary(){
+  const pair=S.bills.filter(b=>b.salary);
   const now=today.slice(0,7), events=[];
   for(const b of pair){
     let m=b.from>now?b.from:now;
@@ -1076,9 +1096,20 @@ function renderSalarySettings(){
     }
   }
   events.sort((x,y)=>x.date.localeCompare(y.date));
+  return events[0];
+}
+function renderSalarySettings(){
+  const pair=S.bills.filter(b=>b.salary), a=pair.find(b=>b.salary==="advance");
+  const next=$("salaryNext");
+  next.hidden=!a;
+  $("salarySettings").textContent=a?"⚙ Ish haqi sozlamalari":"Avans va oylikni rejalash";
+  $("salaryFromLabel").textContent=a?"Qaysi ish oyidan boshlab?":"Birinchi ish oyi";
+  $("salaryMonth").min=a?(a.from>today.slice(0,7)?a.from:today.slice(0,7)):"";
+  $("addSalary").textContent=a?"O‘zgarishlarni saqlash":"Har oyga reja qo‘shish";
+  if(!a) return;
   next.replaceChildren();
   next.textContent="● Avtomatik reja faol · 20-kuni ⅓ avans · keyingi oyning 7-kuni qoldiq";
-  const e=events[0];
+  const e=nextSalary();
   if(e){
     const line=document.createElement("strong");
     line.textContent="Keyingi tushum · "+dmy(e.date)+" · "+fmt(planAmt(e.b,e.m));
@@ -2509,10 +2540,14 @@ function forecast(){
   const spent = sum(S.exp.filter(x=>x.date.startsWith(ym)));
   // Kundalik sur'at: so'nggi 30 kun, oylik to'lovlarsiz (ular alohida hisoblanadi)
   const paidIds = new Set(Object.values(S.paid)), first = S.exp.reduce((m,x)=>x.date < m ? x.date : m, today);
-  const win = Math.min(30, dayDiff(today, first) + 1);
+  const win = Math.max(1,Math.min(30, dayDiff(today, S.ledgerStart || first) + 1));
   const daily = S.exp.filter(x=>x.date <= today && dayDiff(today, x.date) < win && !x.bill && !paidIds.has(x.id));
-  // Katta bir martalik xarid (davr xarajatining 30% dan ko'pi) har kuni takrorlanmaydi — sur'atga qo'shilmaydi
-  const lim = sum(daily)*0.3, big = daily.length >= 10 ? daily.filter(x=>x.amt > lim) : [];
+  // Bir necha yirik xarid bir-birini yashirmasligi uchun odatiy summa bilan ham solishtiramiz.
+  const amounts=daily.map(x=>x.amt).sort((a,b)=>a-b);
+  const median=amounts[Math.floor(amounts.length/2)] || 0;
+  const volume=sum(daily);
+  const big=daily.length>=5 ? daily.filter(x=>x.amt>5*median && x.amt>volume*0.10) : [];
+  const variableToday=sum(S.exp.filter(x=>x.date===today && !x.bill && !paidIds.has(x.id)));
   const rate = win >= 5 && daily.length ? (sum(daily) - sum(big))/win : null;
   const act = S.bills.filter(b=>billActive(b, ym) && !isPaid(b, ym));
   const plan = l => l.reduce((s,b)=>s+planAmt(b, ym), 0);
@@ -2524,9 +2559,100 @@ function forecast(){
   const free = have === null ? null : have + toGet - toPay - toDebt;                  // majburiy to'lovlardan keyin qoladigan pul
   const budFree = S.budget ? S.budget - spent - toPay : null;
   const caps = [free, budFree].filter(v=>v !== null), cap = caps.length ? Math.min(...caps) : null;
-  return {ym, daysLeft, after, spent, rate, win, big, bills, incs, debts, toPay, toGet, toDebt, have, unknown:accs.length - known.length, free, budFree,
+  return {ym, daysLeft, after, spent, rate, win, big, variableToday, bills, incs, debts, toPay, toGet, toDebt, have, unknown:accs.length - known.length, free, budFree,
     cap, byBudget: cap !== null && cap === budFree, perDay: cap === null ? null : cap/daysLeft,
     total: rate === null ? null : spent + toPay + rate*after, end: rate === null || free === null ? null : free - rate*after};
+}
+// Kutilayotgan tushumni faqat sana chegarasi sifatida ishlatamiz.
+function cyclePlan(f){
+  const next=nextSalary(), end=f.ym+"-"+dim(f.ym);
+  const days=next?Math.max(1,dayDiff(next.date,today)):f.daysLeft;
+  const until=next?.date||end;
+  const weekEnd=new Date(Date.parse(today)+6*86400000).toISOString().slice(0,10);
+  const horizon=weekEnd>until?weekEnd:until;
+  const items=[];
+  for(const b of S.bills){
+    if(isInc(b)) continue;
+    // Reja boshlanganidan beri ochiq qolgan oylarni ham tekshiramiz.
+    for(let m=b.from||f.ym;m<=horizon.slice(0,7);m=addMonths(m,1)){
+      if(b.count && m>billEnd(b)) break;
+      if(!billActive(b,m)||isPaid(b,m)) continue;
+      const date=dueDate(b,m), amt=planAmt(b,m);
+      if(date<=horizon && amt>0) items.push({name:b.name,date,amt,month:m});
+    }
+  }
+  for(const d of S.debts){
+    if(d.dir!=="in" || !d.due || d.due>horizon || !debtLeft(d)) continue;
+    const usd=d.cur==="usd";
+    items.push({name:d.name,date:d.due,amt:usd&&!usdRate()?null:toSom(debtLeft(d),d.cur),usd,raw:debtLeft(d)});
+  }
+  items.sort((a,b)=>a.date.localeCompare(b.date));
+  const reserve=items.filter(x=>x.date<=until);
+  const sum=list=>r2(list.reduce((v,x)=>v+(x.amt||0),0));
+  const week=items.filter(x=>x.date>=today && x.date<=weekEnd);
+  const late=items.filter(x=>x.date<today);
+  const missing=reserve.some(x=>x.amt===null);
+  const required=sum(reserve);
+  const free=f.have===null||missing?null:r2(f.have-required);
+  // Bugun ishlatilgan kundalik pulni bir marta qo‘shib, kun boshidagi limitni tiklaymiz.
+  const cashCap=free===null?null:(free+f.variableToday)/days;
+  const budgetCap=f.budFree===null?null:(f.budFree+f.variableToday)/f.daysLeft;
+  const byBudget=budgetCap!==null && (cashCap===null || budgetCap<cashCap);
+  const cap=missing?null:byBudget?budgetCap:cashCap;
+  const limit=cap===null?null:Math.max(0,Math.floor(cap));
+  const left=limit===null?null:r2(limit-f.variableToday);
+  const runway=free===null||!f.rate?null:Math.floor(Math.max(0,free)/f.rate);
+  return {next,until,days,week,weekTotal:sum(week),late,required,free,missing,limit,left,byBudget,runway,reserve};
+}
+function renderCycle(f){
+  const box=$("cycle");
+  box.hidden=$("month").value!==f.ym;
+  if(box.hidden) return;
+  const p=cyclePlan(f), n=p.next;
+  $("cycleTitle").textContent=n?n.b.name+" kelguncha":"Oy oxirigacha";
+  $("cycleDate").textContent=n?dmy(n.date)+" · "+fmt(planAmt(n.b,n.m))+(n.date===today?" · bugun kutilmoqda":" · "+p.days+" kun qoldi"):dmy(p.until)+" gacha · "+p.days+" kun";
+  $("dailyCap").textContent=p.limit===null?"—":fmt(p.limit);
+  $("cycleLeft").textContent=p.left===null?"Limit aniqlanmadi":p.left<0?fmt(-p.left)+" oshdi":fmt(p.left)+" qoldi";
+  $("cycleLeft").style.color=p.left<0?"var(--red)":"var(--ink)";
+  const bar=$("cycleBar");
+  bar.hidden=p.limit===null;bar.max=Math.max(1,p.limit||0);bar.value=f.variableToday;
+  bar.classList.toggle("over",p.left<0);
+  $("cycleUse").textContent="Bugun rejadan tashqari "+fmt(f.variableToday)+(p.limit===null?"":" · limit "+fmt(p.limit));
+  const tips=[];
+  if(p.missing) tips.push("Dollar qarzini hisoblash uchun kursni kiriting.");
+  if(f.have===null) tips.push("Hisoblar qoldig‘ini kiriting. Hozir faqat byudjet bo‘yicha hisoblash mumkin.");
+  else if(f.unknown) tips.push(f.unknown+" ta hisob qoldig‘i kiritilmagan.");
+  if(p.free!==null && p.free<0) tips.push("Majburiy to‘lovlarga "+fmt(-p.free)+" yetishmaydi.");
+  else if(n?.date===today) tips.push("Tushum kelgach, To‘lovlar bo‘limida tasdiqlang. Limit qayta hisoblanadi.");
+  else if(p.runway!==null) tips.push("Hozirgi sarf sur’atida ajratilgan to‘lovlardan tashqari pul taxminan "+p.runway+" to‘liq kunga yetadi.");
+  if(p.left<0) tips.push("Bugungi limitdan oshdingiz. Rejasiz xaridlarni kechiktirishni ko‘rib chiqing.");
+  else if(f.rate!==null && p.limit!==null && f.rate>p.limit && p.limit>0) tips.push("Kunlik o‘rtacha sarfni "+fmt(Math.ceil(f.rate-p.limit))+" ga kamaytirish limitga mos keladi.");
+  else if(f.rate===null) tips.push("Sarf sur’atini baholash uchun kamida 5 kunlik tarix va kundalik xarajat kerak.");
+  $("cycleTip").textContent=tips.join(" ");
+  const week=$("weekItems");week.replaceChildren();
+  $("weekSum").textContent=(p.week.some(x=>x.amt===null)?"USD kursi kerak":p.week.length?p.week.length+" ta · "+fmt(p.weekTotal):"Rejalashtirilgan chiqim yo‘q")+(p.late.length?" · "+p.late.length+" ta kechikkan":"");
+  for(const x of [...p.late,...p.week]){
+    const btn=document.createElement("button");
+    btn.className="dueLine";
+    const delta=dayDiff(x.date,today);
+    const when=delta<0?"Kechikkan":delta===0?"Bugun":delta===1?"Ertaga":delta+" kun qoldi";
+    btn.innerHTML=`<span>${esc(x.name)}<small>${when} · ${esc(dmy(x.date))}</small></span><b>${x.usd?fmtC(x.raw,"usd"):fmt(x.amt)} ›</b>`;
+    btn.onclick=()=>{
+      if(!x.month) return goDebts();
+      $("month").value=x.month;render();mobileJump("pay","bills");
+    };
+    week.append(btn);
+  }
+  const notes=[
+    "Tasdiqlanmagan daromad va sizga qaytariladigan pul qo‘shilmaydi.",
+    f.have!==null?"Mavjud pul "+fmt(f.have)+".":"",
+    "Muddati o‘tgan va "+dmy(p.until)+" kuni hamda undan oldin to‘lanadigan summa "+(p.missing?"kurs kiritilmaguncha noma’lum":fmt(p.required))+".",
+    ...p.reserve.map(x=>dmy(x.date)+" · "+x.name+" · "+(x.usd?fmtC(x.raw,"usd"):fmt(x.amt))),
+    "Qoldiqdan majburiyatlarni ayirib, bugungi rejadan tashqari sarfni qayta qo‘shamiz va "+p.days+" kunga bo‘lamiz. Tushum kuni pul kelguncha kamida bir kun hisoblanadi.",
+    f.budFree!==null?"Oylik byudjet bo‘yicha qolgan "+f.daysLeft+" kunlik chegara ham qo‘llanadi. "+(p.byBudget?"Byudjet chegarasi tanlandi.":""):"",
+    "Yirik xaridlar limitga kiradi. Kamida 5 ta xarajat bo‘lsa, medianadan 5 baravardan katta va jami kundalik sarfning 10% dan ko‘p xaridlar sarf sur’atidan chiqariladi."
+  ];
+  $("cycleMath").innerHTML=notes.filter(Boolean).map(t=>esc(t)).join("<br>");
 }
 function renderPhoneHome(f){
   const current=$("month").value===f.ym;
@@ -2534,7 +2660,7 @@ function renderPhoneHome(f){
   $("cashTitle").textContent=f.unknown?"Qoldig‘i kiritilgan hisoblar":"Jami mavjud pul";
   $("cashNow").textContent=f.have===null?"Qoldiq kiriting":fmt(f.have);
   $("todaySpent").textContent=fmt(S.exp.reduce((s,x)=>x.date===today?s+x.amt:s,0));
-  $("dailyCap").textContent=f.perDay===null?"—":fmt(Math.max(0,Math.floor(f.perDay/1000)*1000));
+  renderCycle(f);
   $("latestHome").hidden=!monthRows.length;
   $("recentTitle").textContent="Oxirgi yozuvlar · "+Math.min(5,monthRows.length);
   $("recentRows").innerHTML=monthRows.slice(0,5).map(x=>`<div class="ledgerLine"><span>${esc(x.k)}<small>${esc(dmy(x.date))} · ${esc(recCard(x.card))}</small></span><b style="color:${x.inc?"var(--green)":"inherit"}">${x.inc?"+":"−"}${fmt(x.amt)}</b></div>`).join("");
@@ -2547,7 +2673,7 @@ function renderForecast(){
   $("fcTitle").textContent = `📈 ${mon} oxiri prognozi`;
   const tile = (l, v, sub, col="") => `<div class="bs-t"><div class="bs-l">${l}</div><div class="bs-v" style="${col ? `color:${col}` : ""}">${v}</div><div class="bs-s">${sub}</div></div>`;
   const tiles = [], over = f.total !== null && S.budget ? f.total - S.budget : null;
-  if (f.perDay !== null) tiles.push(tile("Kuniga sarflash mumkin", f.perDay > 0 ? k(f.perDay) : fmt(0),
+  if (f.perDay !== null) tiles.push(tile("Oy oxirigacha kunlik o‘rtacha", f.perDay > 0 ? k(f.perDay) : fmt(0),
     `${f.daysLeft === 1 ? "bugun, oyning oxirgi kuni" : `bugundan oy oxirigacha, ${f.daysLeft} kun`} · ${f.byBudget ? "byudjet" : "qoldiq"} bo'yicha`, f.perDay > 0 ? "var(--green)" : "var(--red)"));
   if (f.rate !== null) tiles.push(tile("Hozir kuniga o'rtacha", ap(f.rate), `so'nggi ${f.win} kun, oylik to'lovlarsiz`, f.perDay !== null && f.rate > f.perDay ? "var(--red)" : ""));
   if (f.total !== null) tiles.push(tile("Oy bo'yicha jami xarajat", ap(f.total), over === null ? `hozirgacha ${fmt(f.spent)}` : over > 0 ? `byudjetdan ${ap(over)} oshadi` : `byudjetdan ${ap(-over)} ortadi`, over > 0 ? "var(--red)" : ""));
@@ -2556,7 +2682,7 @@ function renderForecast(){
   if (f.free !== null && f.free < 0){ bad = true; msg = `⚠️ Hozirgi pul oy oxirigacha bo'lgan to'lovlarga yetmaydi: <b>${fmt(-f.free)}</b> kam.`; }
   else if (f.budFree !== null && f.budFree < 0){ bad = true; msg = `⚠️ ${f.spent > S.budget ? "Byudjetdan oshib bo'lgan" : "To'lanmagan to'lovlar bilan byudjetdan oshadi"}: <b>${fmt(-f.budFree)}</b>.`; }
   else if (f.perDay !== null && f.rate !== null && f.after > 0){
-    if (f.rate > f.perDay){ bad = true; msg = `⚠️ Shu sur'atda ${f.byBudget ? "byudjetdan oshasiz" : "pul oy oxirigacha yetmaydi"}. Kuniga <b>${k(f.perDay)}</b> dan oshirmasangiz, yetadi.`; }
+    if (f.rate > f.perDay){ bad = true; msg = `⚠️ Shu sur'atda ${f.byBudget ? "byudjetdan oshasiz" : "pul oy oxirigacha yetmaydi"}. Oy oxirigacha hisoblangan o‘rtacha chegara <b>${k(f.perDay)}</b>.`; }
     else msg = `✅ Shu sur'atda ${f.byBudget ? "byudjetga sig'asiz" : "pul oy oxirigacha yetadi"}.`;
   }
   const names = l => l.map(x=>esc(x.name)).join(", "), row = (l, v) => `<div class="fc-r"><span>${l}</span><span>${v}</span></div>`;
