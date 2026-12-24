@@ -297,6 +297,48 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
   #salaryBox[open] summary{margin-bottom:12px}
   #salaryPlan select{max-width:100%;margin-top:10px}
   #salaryPlan .ledgerLine:last-child{border:0}
+  .phoneHome{display:none}
+  #mobileMenu{width:min(100%,520px);max-width:100%;max-height:85dvh;margin:auto auto 0;border:1px solid var(--line);border-radius:22px 22px 0 0;background:var(--card);color:var(--ink);padding:16px 16px calc(20px + env(safe-area-inset-bottom))}
+  #mobileMenu::backdrop{background:rgba(8,16,32,.52)}
+  body:has(#mobileMenu[open]){overflow:hidden}
+  #mobileMenu h2,.phoneHome h2{margin:0}
+  .navHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  #mobileChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:14px}
+  #mobileChoices button{display:grid;gap:8px;text-align:left;align-content:center;min-height:78px;border-radius:14px;padding:12px;font-size:15px}
+  #mobileChoices small{font-size:12px;color:var(--mut)}
+  #mobileMenu button{min-height:44px}
+  @media(max-width:760px){
+    #fab{display:none!important}
+    body{padding-bottom:calc(82px + env(safe-area-inset-bottom))}
+    body:not([data-tab="home"]):not([data-tab="pay"]) :is(#billWarn,#debtWarn){display:none!important}
+    header{padding:12px;gap:8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+    header h1,header>div:last-of-type{grid-column:1/-1}
+    header h1{font-size:17px}
+    header>div:last-of-type{flex-wrap:wrap}
+    header input{min-width:0;max-width:100%;font-size:16px}
+    main{padding:12px;gap:12px}
+    main>section{min-width:0;padding:13px;border-radius:16px}
+    main .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    main .kpi{min-width:0;overflow-wrap:anywhere;border-radius:14px}
+    main .kpi .v{font-size:clamp(15px,4.2vw,19px)}
+    .phoneHome:not([hidden]){display:block}
+    #mobileOverview{background:linear-gradient(125deg,#123862,#175e67);color:#fff;border:0;padding:18px}
+    #mobileOverview small{color:#d5e8f8;font-size:13px}
+    #mobileOverview strong{display:block;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+    #cashNow{font-size:clamp(22px,6.4vw,32px);letter-spacing:-.03em;margin:2px 0 14px}
+    .dayPair{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding-top:12px;border-top:1px solid #ffffff42}
+    #mobileOverview button{background:#ffffff18;border:1px solid #ffffff55;color:white;border-radius:12px;min-height:40px}
+    #recentRows .ledgerLine{flex-wrap:nowrap;font-size:14px}
+    #recentRows span{min-width:0;overflow-wrap:anywhere}
+    #recentRows b{max-width:60%;flex-shrink:0;text-align:right}
+    #recentRows small{display:block;color:var(--mut)}
+    #tabbar{padding-top:6px;box-shadow:0 -4px 18px #0001}
+    #tabbar button{min-height:56px;justify-content:center;font-weight:500}
+    #tabbar svg{width:23px;height:23px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
+    #tabbar #addOps svg{background:var(--btn);color:white;border-radius:14px;width:46px;height:36px;padding:6px}
+    #tabbar button.on{background:transparent;color:var(--acc)}
+    #toast{right:12px}
+  }
 </style>
 </head>
 <body>
@@ -333,6 +375,11 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
 <div id="debtWarn" class="note" style="display:none;max-width:1060px;margin:16px auto 0;align-items:center;gap:10px"></div>
 
 <main>
+  <section class="wide phoneHome" id="mobileOverview" data-tab="home">
+    <div class="navHead"><small id="cashTitle">Jami mavjud pul</small><button id="toAccounts">Hisoblar</button></div>
+    <strong id="cashNow"></strong>
+    <div class="dayPair"><div><small>Bugungi xarajat</small><strong id="todaySpent"></strong></div><div><small>Kunlik tavsiya</small><strong id="dailyCap"></strong></div></div>
+  </section>
   <section class="wide" id="tplHome" data-tab="home" hidden>
     <h2>⚡ Tezkor shablonlar</h2>
     <div id="tplHomeList" class="tpls"></div>
@@ -349,6 +396,10 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
     <div class="kpi go" id="kInBox" hidden><div class="l">🤝 Men qaytaraman</div><div class="v" id="kIn" style="color:var(--red)"></div></div>
   </div>
 
+  <section class="wide phoneHome" data-tab="home" id="latestHome">
+    <div class="navHead"><h2 id="recentTitle">Oxirgi yozuvlar</h2><button class="ghost" id="allRecords">Barchasi →</button></div>
+    <div id="recentRows"></div>
+  </section>
   <section class="wide" id="fcSec" data-tab="home" hidden>
     <h2 id="fcTitle"></h2>
     <div id="fcBody"></div>
@@ -653,13 +704,16 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
 </div>
 <div id="toast" hidden></div>
 
-<nav id="tabbar" aria-label="Bo'limlar">
-  <button data-go="home"><span>🏠</span>Asosiy</button>
-  <button data-go="rec"><span>📄</span>Yozuvlar</button>
-  <button data-go="pay"><span>⏰</span>To'lovlar<i id="payDot" hidden></i></button>
-  <button data-go="goal"><span>🎯</span>Maqsad</button>
-  <button data-go="chart"><span>📊</span>Grafik</button>
-  <button data-go="set"><span>⚙️</span>Sozlama</button>
+<dialog id="mobileMenu" aria-labelledby="mobileHeading">
+  <div class="navHead"><h2 id="mobileHeading">Menyu</h2><button class="ghost" id="closeMobile">Yopish</button></div>
+  <div id="mobileChoices"></div>
+</dialog>
+<nav id="tabbar" aria-label="Asosiy bo‘limlar">
+  <button data-go="home"><svg viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v11h-6v-7H9v7H3Z"/></svg>Asosiy</button>
+  <button data-go="rec"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Yozuvlar</button>
+  <button id="addOps" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>Qo‘shish</button>
+  <button data-go="chart"><svg viewBox="0 0 24 24"><path d="M4 20V10m8 10V4m8 16v-7"/></svg>Tahlil</button>
+  <button id="moreOps" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>Menyu<i id="payDot" hidden></i></button>
 </nav>
 
 <script>
@@ -1052,15 +1106,65 @@ function showTab(t){
   if (window._ready && document.body.dataset.tab==="rec") recScroll=window.scrollY;
   document.body.dataset.tab = t;
   if (window._ready && t==="rec" && compactRecords.matches) requestAnimationFrame(()=>window.scrollTo(0,recScroll));
-  document.querySelectorAll("#tabbar button").forEach(b=>b.classList.toggle("on", b.dataset.go===t));
+  document.querySelectorAll("#tabbar button").forEach(b=>b.classList.toggle("on", b.dataset.go===t || (b.id==="moreOps" && ["pay","goal","set"].includes(t))));
   localStorage.setItem("xarajat_tab", t);
   // Yashirin bo'limda grafikning eni 0 bo'ladi — bo'lim ochilganda ekran eniga moslab qayta chiziladi
   if (t === "chart" && window._ready){ renderChart(); renderCatChart(); }
 }
 // Element boshqa bo'limda bo'lsa — avval o'sha bo'limga o'tish (telefonda)
 function reveal(el){ const t = el && el.closest("[data-tab]"); if (t) showTab(t.dataset.tab); }
-document.querySelectorAll("#tabbar button").forEach(b=>b.onclick = ()=>{ showTab(b.dataset.go); window.scrollTo({top:0}); });
+document.querySelectorAll("#tabbar [data-go]").forEach(b=>b.onclick = ()=>{ showTab(b.dataset.go); window.scrollTo({top:0}); });
 showTab(localStorage.getItem("xarajat_tab") || "home");
+function mobileJump(tab,id){
+  showTab(tab);
+  if(id) $(id).scrollIntoView({block:"start"});
+  else window.scrollTo({top:0});
+}
+$("toAccounts").onclick=()=>mobileJump("home","balSec");
+$("allRecords").onclick=()=>{
+  $("srClear").click(); recScroll=0; mobileJump("rec");
+};
+function openMobile(title,items){
+  const menu=$("mobileMenu"), box=$("mobileChoices");
+  $("mobileHeading").textContent=title;
+  box.replaceChildren();
+  for(const [name,sub,action] of items){
+    const button=document.createElement("button");
+    button.className="ghost";button.textContent=name;
+    const hint=document.createElement("small");hint.textContent=sub;button.append(hint);
+    button.onclick=()=>{menu.close();action();};
+    box.append(button);
+  }
+  menu.showModal();
+}
+$("closeMobile").onclick=()=>$("mobileMenu").close();
+$("mobileMenu").onclick=e=>{if(e.target===$("mobileMenu")) e.target.close();};
+function mobileDebt(dir){
+  if(debtEdit) return alert("Avval qarz tahririni yakunlang yoki bekor qiling.");
+  $("dbDir").value=dir;debtDirUi();mobileJump("pay","debtSec");
+}
+$("addOps").onclick=()=>openMobile("Operatsiya qo‘shish",[
+  ["Xarajat","Tezkor kiritish",openQuick],
+  ["Daromad","Manba va summa",()=>{
+    if(EDIT.inc) return alert("Avval daromad tahririni yakunlang yoki bekor qiling.");
+    showTab("home");$("iAmt").closest("section").scrollIntoView({block:"start"});$("iAmt").focus();
+  }],
+  ["O‘tkazma","Hisoblar orasida",()=>$("mvBtn").click()],
+  ["Jamg‘arma","Maqsadni tanlash",()=>mobileJump("goal",S.goals.length?"goals":"goalSec")],
+  ["Qarz berdim","Hisobdan chiqim",()=>mobileDebt("out")],
+  ["Qarz oldim","Hisobga kirim",()=>mobileDebt("in")]
+]);
+$("moreOps").onclick=()=>openMobile("Menyu",[
+  ["To‘lovlar","Ish haqi va kreditlar",()=>mobileJump("pay","billSec")],
+  ["Qarzlar","Berish va qaytarish",goDebts],
+  ["Maqsadlar","Jamg‘armalar",()=>mobileJump("goal","goalSec")],
+  ["Hisoblar","Kartalar va naqd",()=>mobileJump("home","balSec")],
+  ["Sozlamalar","Kategoriyalar va PIN",()=>mobileJump("set")],
+  ["Google Drive","Sinxronlash",()=>mobileJump("set","driveSec")]
+]);
+window.addEventListener("resize",()=>{
+  if(!matchMedia("(max-width:760px)").matches && $("mobileMenu").open) $("mobileMenu").close();
+});
 function renderSched(){
   const b = S.bills.find(x=>x.id===SCHED);
   if (!b || !b.count){ $("schedBox").hidden = true; SCHED = null; return; }
@@ -2424,8 +2528,20 @@ function forecast(){
     cap, byBudget: cap !== null && cap === budFree, perDay: cap === null ? null : cap/daysLeft,
     total: rate === null ? null : spent + toPay + rate*after, end: rate === null || free === null ? null : free - rate*after};
 }
+function renderPhoneHome(f){
+  const current=$("month").value===f.ym;
+  $("mobileOverview").hidden=!current;
+  $("cashTitle").textContent=f.unknown?"Qoldig‘i kiritilgan hisoblar":"Jami mavjud pul";
+  $("cashNow").textContent=f.have===null?"Qoldiq kiriting":fmt(f.have);
+  $("todaySpent").textContent=fmt(S.exp.reduce((s,x)=>x.date===today?s+x.amt:s,0));
+  $("dailyCap").textContent=f.perDay===null?"—":fmt(Math.max(0,Math.floor(f.perDay/1000)*1000));
+  $("latestHome").hidden=!monthRows.length;
+  $("recentTitle").textContent="Oxirgi yozuvlar · "+Math.min(5,monthRows.length);
+  $("recentRows").innerHTML=monthRows.slice(0,5).map(x=>`<div class="ledgerLine"><span>${esc(x.k)}<small>${esc(dmy(x.date))} · ${esc(recCard(x.card))}</small></span><b style="color:${x.inc?"var(--green)":"inherit"}">${x.inc?"+":"−"}${fmt(x.amt)}</b></div>`).join("");
+}
 function renderForecast(){
   const f = forecast(), on = $("month").value === f.ym && (f.cap !== null || f.rate !== null);
+  renderPhoneHome(f);
   $("fcSec").hidden = !on; if (!on) return;
   const mon = OYLAR_TO[+f.ym.slice(5)-1], k = v => fmt(Math.floor(v/1000)*1000), ap = v => "≈ " + fmt(Math.round(v/1000)*1000);
   $("fcTitle").textContent = `📈 ${mon} oxiri prognozi`;
@@ -2664,6 +2780,7 @@ const PAD = {buf:"", resolve:null, busy:false, locking:false};
 function padDots(){ $("lockDots").querySelectorAll("i").forEach((d,i)=>d.classList.toggle("f", i < PAD.buf.length)); }
 const padNext = () => new Promise(res=>{ PAD.buf = ""; padDots(); PAD.resolve = res; });
 function padShow({title, sub="", forgot=false, cancel=false}){
+  if ($("mobileMenu").open) $("mobileMenu").close();
   $("lockTitle").textContent = title; $("lockSub").textContent = sub; $("lockErr").textContent = "";
   $("lockForgot").hidden = !forgot; $("lockCancel").hidden = !cancel;
   $("lock").classList.add("on");
