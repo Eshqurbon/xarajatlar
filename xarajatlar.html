@@ -359,6 +359,48 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
   #syncInfo{padding:12px;background:var(--field);border-radius:12px;overflow-wrap:anywhere}
   #safetyError{color:var(--red)}
   @media(max-width:760px){#netWarn{flex-wrap:wrap;margin:10px!important}}
+  #calendar{min-width:0;overflow-wrap:anywhere;--loan:#bc7b0c;--spend:var(--acc)}
+  html.dark #calendar{--loan:#f3be57}
+  #calendar button{min-height:40px}
+  .calLayout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;margin:10px 0 16px}
+  .calNav,.calKeys,.calPeriods{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  #calMonth{flex:1;text-align:center;font-size:17px}
+  .calGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;margin-top:10px}
+  .calGrid>small{color:var(--mut);padding-bottom:4px}
+  #calendar .calDay{position:relative;background:var(--field);color:var(--ink);border-color:transparent;padding:6px 0;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}
+  #calendar .calDay[aria-current=date]{font-weight:750;border-color:var(--acc)}
+  #calendar .calDay[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--acc);background:var(--blue);color:var(--acc)}
+  #calendar .calDay:hover{border-color:var(--acc)}
+  .calDay em{position:absolute;top:0;right:3px;font-size:11px;color:var(--red);font-weight:800}
+  .calDots{display:flex;gap:2px;height:6px}
+  #calendar i{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--dot);vertical-align:middle}
+  .calKeys{font-size:12px;color:var(--mut);margin-top:10px;column-gap:12px}
+  #calDetail{padding:14px;background:var(--field);border-radius:14px;min-width:0}
+  #calDetail h3{margin:0 0 8px;font-size:16px}
+  #calRows{max-height:340px;overflow:auto}
+  .calEntry{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .calEntry b{text-align:right;max-width:51%;flex-shrink:0}
+  .calEntry small{display:block;color:var(--mut)}
+  .calPeriods{border-top:1px solid var(--line);padding:14px 0 10px}
+  .calPeriods h2{margin:0 auto 0 0}
+  .calPeriods button[aria-pressed=true]{background:var(--btn);color:white}
+  #calTotals{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px;margin:10px 0}
+  #calTotals div{background:var(--field);padding:11px;border-radius:10px}
+  #calTotals b{display:block;font-size:17px}
+  #calRisk{margin:8px 0;color:var(--red)}
+  #calUpcoming{max-height:300px;overflow:auto}
+  #calUpcoming button{width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);color:var(--ink);border-radius:0}
+  #calendar summary{cursor:pointer;padding:8px 0;color:var(--acc)}
+  @media(max-width:760px){
+    .calLayout{grid-template-columns:minmax(0,1fr);gap:12px}
+    #calendar .calDay{min-height:44px;font-size:14px}
+    .calGrid{gap:3px}
+    .calPeriods h2{width:100%;margin-bottom:6px}
+    #calTotals{grid-template-columns:repeat(2,minmax(0,1fr))}
+    #calTotals b{font-size:15px}
+    #calMonth{font-size:15px}
+    #calendar .calNav button{padding:6px 9px}
+  }
 </style>
 </head>
 <body>
@@ -530,6 +572,36 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
     <div class="mut" style="margin-top:8px">Jamg'armaga qo'yilgan pul xarajat hisoblanmaydi — u balans ostida "jamg'armaga o'tkazildi" bo'lib ko'rinadi.</div>
   </section>
 
+  <section class="wide" id="calendar" data-tab="chart" aria-label="Moliyaviy kalendar">
+    <div class="navHead"><h2>Moliyaviy kalendar</h2><button class="ghost" id="calToday">Bugun</button></div>
+    <div class="calLayout">
+      <div>
+        <div class="calNav">
+          <button class="ghost" id="calPrev" aria-label="Oldingi oy">←</button>
+          <b id="calMonth"></b>
+          <button class="ghost" id="calNext" aria-label="Keyingi oy">→</button>
+        </div>
+        <div id="calGrid" class="calGrid"></div>
+        <div id="calKeys" class="calKeys"></div>
+      </div>
+      <div id="calDetail" aria-live="polite">
+        <h3 id="calDate"></h3>
+        <div id="calBalance" class="mut"></div>
+        <div id="calRows"></div>
+      </div>
+    </div>
+    <div class="calPeriods"><h2>Bugundan boshlab</h2>
+      <button id="cal30" class="ghost">30 kun</button>
+      <button id="cal60" class="ghost">60 kun</button>
+      <button id="cal90" class="ghost">90 kun</button>
+    </div>
+    <label><input type="checkbox" id="calTrend" style="width:auto"> Kundalik o‘rtacha sarfni ham hisoblash</label>
+    <div class="mut" id="calRange"></div>
+    <div id="calTotals"></div>
+    <div id="calRisk" role="status"></div>
+    <div id="calNotes" class="mut"></div>
+    <details><summary>Rejadagi tushum va to‘lovlar</summary><div id="calUpcoming"></div></details>
+  </section>
   <section class="wide" id="chartSec" data-tab="chart">
     <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:10px">
       <h2 style="margin:0;flex:1">Oylar bo'yicha</h2>
@@ -1272,6 +1344,7 @@ $("moreOps").onclick=()=>openMobile("Menyu",[
   ["Maqsadlar","Jamg‘armalar",()=>mobileJump("goal","goalSec")],
   ["Hisoblar","Kartalar va naqd",()=>mobileJump("home","balSec")],
   ["Sozlamalar","Kategoriyalar va PIN",()=>mobileJump("set")],
+  ["Kalendar","Kunlik reja",()=>mobileJump("chart","calendar")],
   ["Himoya","Savat va zaxiralar",()=>mobileJump("set","safety")],
   ["Google Drive","Sinxronlash",()=>mobileJump("set","driveSec")]
 ]);
@@ -2901,6 +2974,147 @@ function renderCycle(f){
   ];
   $("cycleMath").innerHTML=notes.filter(Boolean).map(t=>esc(t)).join("<br>");
 }
+// Kalendar ma’lumotlarni faqat o‘qiydi. Haqiqiy operatsiyalar qoldiqqa allaqachon kirgan.
+let calPeriod=30, calSelected="", calData=null;
+const calColors={income:"green",bill:"red",debt:"loan",expense:"spend",other:"mut"};
+const calLabels={income:"Daromad",bill:"To‘lov",debt:"Qarz",expense:"Xarajat",other:"Boshqa"};
+const calDot=k=>`<i style="--dot:var(--${calColors[k]})"></i>`;
+const calShift=(date,n)=>new Date(Date.parse(date)+n*86400000).toISOString().slice(0,10);
+function calendarModel(ym,period,trend,f){
+  const end=calShift(today,period-1), current=today.slice(0,7);
+  const events=new Map(), projection=new Map(), upcoming=[];
+  const add=(date,k,name,amount,info,planned=false,raw="")=>{
+    const e={date,k,name,amount,info,planned,raw};
+    if(!events.has(date)) events.set(date,[]);
+    events.get(date).push(e);
+    if(planned && date>=today && date<=end) upcoming.push(e);
+  };
+  const onMonth=x=>x.date.startsWith(ym);
+  const details=x=>[x.time?.slice(0,5),recCard(x.card),x.note].filter(Boolean).join(" · ");
+  const paid=new Set(Object.values(S.paid));
+  for(const x of S.inc) if(onMonth(x)) add(x.date,"income",x.src,x.amt,details(x));
+  for(const x of S.exp) if(onMonth(x)) add(x.date,x.bill||paid.has(x.id)?"bill":"expense",x.cat,-x.amt,details(x));
+  const debts=new Map(S.debts.map(d=>[d.id,d]));
+  for(const x of [...S.debts,...S.debtPays]){
+    if(!onMonth(x)) continue;
+    const d=x.debt?debts.get(x.debt):x;
+    if(!d) continue;
+    const plus=x.debt?d.dir!=="in":d.dir==="in";
+    const title=x.debt?(plus?"Qaytardi":"Qaytardim"):(plus?"Qarz oldim":"Qarz berdim");
+    add(x.date,"debt",title+" · "+d.name,(plus?1:-1)*somFlow(x),x.card==="-"?"USD":accLabel(x.card),false,x.cur?(plus?"+":"−")+fmtC(x.amt,x.cur):"");
+  }
+  for(const x of S.moves) if(onMonth(x)) add(x.date,"other","O‘tkazma",0,accLabel(x.from)+" → "+accLabel(x.to),false,fmt(x.amt));
+  const goals=new Map(S.goals.map(g=>[g.id,g.name]));
+  for(const x of S.contrib) if(onMonth(x)&&!x.init) add(x.date,"other",goals.get(x.goal)||"Jamg‘arma",-somFlow(x),"Jamg‘arma",false,x.cur?fmtC(-x.amt,x.cur):"");
+  const months=new Set([ym]);
+  for(let m=current;m<=end.slice(0,7);m=addMonths(m,1)) months.add(m);
+  for(const m of months) for(const b of S.bills){
+    if(!billActive(b,m)) continue;
+    const payment=isPaid(b,m);
+    if(payment){
+      if(payment.prior) add(payment.date,"bill",b.name,0,"Hisob boshlanishidan oldin to‘langan",false,fmt(payment.amt));
+      continue;
+    }
+    const date=dueDate(b,m), amt=planAmt(b,m);
+    if(amt>0) add(date,isInc(b)?"income":"bill",b.name,isInc(b)?amt:-amt,
+      (b.salary?salaryLabel(b,m):accLabel(billAccount(b,m))),true);
+  }
+  for(const d of S.debts){
+    const left=debtLeft(d);
+    if(!d.due||!left) continue;
+    const owed=d.dir==="in", usd=d.cur==="usd";
+    add(d.due,"debt",d.name,owed?(usd&&!usdRate()?null:-toSom(left,d.cur)):0,
+      owed?"Qaytarish muddati":"Menga qaytarishadi · prognozga kirmaydi",true,
+      !owed||usd?(owed?"−":"+")+fmtC(left,d.cur):"");
+  }
+  upcoming.sort((a,b)=>a.date.localeCompare(b.date));
+  const late=cyclePlan(f).late;
+  const missing=late.some(x=>x.amt===null)||upcoming.some(x=>x.amount===null);
+  const overdue=r2(late.reduce((v,x)=>v+(x.amt||0),0));
+  const daily=trend && f.rate!==null?f.rate:0;
+  let balance=f.have===null||missing?null:r2(f.have-overdue), firstRisk=null, income=0, out=0;
+  for(let i=0;i<period;i++){
+    const date=calShift(today,i);
+    const list=(events.get(date)||[]).filter(x=>x.planned);
+    const plus=list.reduce((v,x)=>v+Math.max(0,x.amount||0),0);
+    const cost=list.reduce((v,x)=>v+Math.max(0,-x.amount||0),0);
+    income+=plus;out+=cost;
+    if(balance===null) continue;
+    const low=r2(balance-cost+(S.incomeFirstDate===date?plus:0));
+    balance=r2(balance+plus-cost-(i?daily:0));
+    const risk=Math.min(low,balance)<0;
+    if(risk&&!firstRisk) firstRisk={date,deficit:-Math.min(low,balance)};
+    projection.set(date,{balance,risk,low});
+  }
+  return {events,projection,upcoming,end,income,out,overdue,missing,daily,balance,firstRisk};
+}
+function calAmount(e){
+  return e.raw||(e.amount===null?"Kurs kerak":(e.amount>0?"+":"")+fmt(e.amount));
+}
+function calEntry(e,agenda=false){
+  const status=e.planned?(e.date<today?"Tasdiqlanmagan":"Reja"):"Qayd etilgan";
+  return `<span>${calDot(e.k)} ${esc(e.name)}<small>${esc(agenda?dmy(e.date):[status,e.info].filter(Boolean).join(" · "))}</small></span><b>${esc(calAmount(e))}</b>`;
+}
+function drawCalendar(){
+  const ym=$("month").value;
+  if(!calData||!ym) return;
+  $("calMonth").textContent=monthName(ym);
+  const grid=$("calGrid");
+  const start=(new Date(ym+"-01T12:00:00").getDay()+6)%7;
+  let html=["Du","Se","Ch","Pa","Ju","Sh","Ya"].map(x=>"<small>"+x+"</small>").join("")+"<span></span>".repeat(start);
+  for(let i=1;i<=dim(ym);i++){
+    const date=ym+"-"+String(i).padStart(2,"0"), list=calData.events.get(date)||[];
+    const kinds=[...new Set(list.map(x=>x.k))], risk=calData.projection.get(date)?.risk;
+    const label=[dmy(date),...kinds.map(k=>calLabels[k]),risk?"Pul yetishmasligi mumkin":""].filter(Boolean).join(", ");
+    html+=`<button class="calDay" data-date="${date}" aria-label="${esc(label)}" aria-pressed="${date===calSelected}" ${date===today?'aria-current="date"':""}>${i}<span class="calDots">${kinds.map(calDot).join("")}</span>${risk?"<em>!</em>":""}</button>`;
+  }
+  grid.innerHTML=html;
+  $("calDate").textContent=dmy(calSelected)+(calSelected===today?" · Bugun":"");
+  const p=calData.projection.get(calSelected);
+  $("calBalance").textContent=p?"Kun oxirida ≈ "+fmt(p.balance)+(p.low<0?" · to‘lov vaqtida "+fmt(-p.low)+" yetishmasligi mumkin":""):
+    calSelected>calData.end?"Tanlangan prognoz davridan tashqarida":calSelected<today?"":"Prognoz uchun qoldiq va kursni tekshiring";
+  const list=calData.events.get(calSelected)||[];
+  $("calRows").innerHTML=list.length?list.map(e=>`<div class="calEntry">${calEntry(e)}</div>`).join(""):"<p class='mut'>Bu kunda yozuvlar yo‘q.</p>";
+  $("calRows").scrollTop=0;
+}
+function renderCalendar(f){
+  const ym=$("month").value;
+  if(!ym) return;
+  if(!calSelected.startsWith(ym)) calSelected=ym===today.slice(0,7)?today:ym+"-01";
+  $("calTrend").disabled=f.rate===null;
+  const c=calData=calendarModel(ym,calPeriod,$("calTrend").checked,f);
+  $("calKeys").innerHTML=Object.keys(calLabels).map(k=>`<span>${calDot(k)} ${calLabels[k]}</span>`).join("")+"<span>! Mablag‘ yetishmasligi</span>";
+  drawCalendar();
+  for(const n of [30,60,90]) $("cal"+n).setAttribute("aria-pressed",String(calPeriod===n));
+  $("calRange").textContent=dmy(today)+" – "+dmy(c.end);
+  const tile=(title,val)=>`<div><small class="mut">${title}</small><b>${val===null?"—":fmt(r2(val))}</b></div>`;
+  $("calTotals").innerHTML=tile("Mavjud pul",f.have)+tile("Rejadagi tushum",c.income)+tile("Rejadagi chiqim",c.missing?null:c.out)+
+    (c.overdue?tile("Kechikkan to‘lovlar",c.overdue):"")+(c.daily?tile("Kundalik sarf taxmini",c.daily*(calPeriod-1)):"")+tile("Davr oxirida ≈",c.balance);
+  $("calRisk").textContent=c.missing?"Dollar kursini kiriting.":f.have===null?"Prognoz uchun hisob qoldig‘ini kiriting.":c.firstRisk?dmy(c.firstRisk.date)+" kuni "+fmt(c.firstRisk.deficit)+" yetishmasligi mumkin.":"";
+  $("calNotes").textContent=[f.unknown?f.unknown+" ta hisob qoldig‘i noma’lum.":"",c.daily?"Ertadan kuniga ≈ "+fmt(c.daily)+" sarf kiritildi.":"Kundalik sarf kiritilmagan.", "Kechikkan chiqimlar hozir ajratiladi. Bir kunda to‘lov avval hisoblanadi, agar tushum avval deb belgilanmagan bo‘lsa. Tasdiqlangan yozuvlar qayta qo‘shilmaydi."].filter(Boolean).join(" ");
+  $("calUpcoming").innerHTML=c.upcoming.map(e=>`<button class="calEntry" data-date="${esc(e.date)}">${calEntry(e,true)}</button>`).join("")||"Rejalar yo‘q.";
+}
+function calendarGo(date){
+  calSelected=date;
+  if($("month").value!==date.slice(0,7)){
+    $("month").value=date.slice(0,7);
+    render();
+  }else drawCalendar();
+}
+$("calGrid").onclick=e=>{
+  const button=e.target.closest("[data-date]");
+  if(button){calendarGo(button.dataset.date);$("calGrid").querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});}
+};
+$("calUpcoming").onclick=e=>{
+  const button=e.target.closest("[data-date]");
+  if(button){calendarGo(button.dataset.date);$("calDetail").scrollIntoView({block:"nearest"});}
+};
+$("calPrev").onclick=()=>calendarGo(addMonths($("month").value,-1)+"-01");
+$("calNext").onclick=()=>calendarGo(addMonths($("month").value,1)+"-01");
+$("calToday").onclick=()=>calendarGo(today);
+for(const n of [30,60,90]) $("cal"+n).onclick=()=>{calPeriod=n;renderCalendar(forecast());};
+$("calTrend").onchange=()=>renderCalendar(forecast());
+
 function renderPhoneHome(f){
   const current=$("month").value===f.ym;
   $("mobileOverview").hidden=!current;
@@ -2915,6 +3129,7 @@ function renderPhoneHome(f){
 function renderForecast(){
   const f = forecast(), on = $("month").value === f.ym && (f.cap !== null || f.rate !== null);
   renderPhoneHome(f);
+  renderCalendar(f);
   $("fcSec").hidden = !on; if (!on) return;
   const mon = OYLAR_TO[+f.ym.slice(5)-1], k = v => fmt(Math.floor(v/1000)*1000), ap = v => "≈ " + fmt(Math.round(v/1000)*1000);
   $("fcTitle").textContent = `📈 ${mon} oxiri prognozi`;
