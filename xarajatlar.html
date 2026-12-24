@@ -439,6 +439,33 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
   #fxTotal{font-size:21px;font-weight:700;color:var(--acc)}
   #fxStatus{margin:8px 0}
   @media(max-width:600px){#fxBox .row{grid-template-columns:minmax(0,1fr)}#fxBox input,#fxBox select{font-size:16px}}
+  #wealthSec{min-width:0;overflow-wrap:anywhere}
+  #wealthSec [hidden]{display:none!important}
+  #wealthSec button{min-height:42px}
+  #wealthSec summary{cursor:pointer;padding:10px 0;font-weight:600}
+  #wealthSec details{margin:10px 0;border-top:1px solid var(--line)}
+  #wealthSec h3{font-size:16px;margin:12px 0}
+  .nwHero{background:linear-gradient(115deg,#123862,#126360);padding:18px;border-radius:16px;color:#fff}
+  #nwNet{display:block;font-size:clamp(22px,5vw,32px);margin:4px 0 12px;font-variant-numeric:tabular-nums}
+  .nwHero small{color:#dceff2}
+  .nwPair,.nwCards{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .nwPair b{display:block}
+  #nwWarn{margin:8px 0;color:var(--amber)}
+  .nwCards article{padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--field)}
+  .nwCards strong{display:block;font-size:19px;margin:8px 0}
+  .nwCards button{margin:10px 6px 0 0}
+  .nwCards small{display:block;color:var(--mut);margin:5px 0}
+  #nwEditor .row>*{min-width:0}
+  #nwPreview{margin:10px 0}
+  #nwTrend{display:flex;align-items:stretch;gap:8px;overflow:auto;padding:10px 0}
+  #nwTrend div{min-width:108px;flex:1;background:var(--field);border-radius:10px;padding:10px;font-size:13px}
+  #nwTrend i{display:block;height:6px;border-radius:6px;margin:10px 0}
+  #nwTrend b{display:block}
+  @media(max-width:760px){
+    .nwCards,#nwEditor .row{grid-template-columns:minmax(0,1fr)}
+    #nwEditor input,#nwEditor select{font-size:16px}
+    .nwPair{font-size:14px}
+  }
 </style>
 </head>
 <body>
@@ -638,6 +665,42 @@ document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) applyT
     <div class="mut" style="margin-top:8px">Jamg'armaga qo'yilgan pul xarajat hisoblanmaydi — u balans ostida "jamg'armaga o'tkazildi" bo'lib ko'rinadi.</div>
   </section>
 
+  <section class="wide" data-tab="goal" id="wealthSec">
+    <div class="navHead"><h2>Aktivlar va investitsiyalar</h2><button id="nwNew">+ Aktiv</button></div>
+    <div class="nwHero">
+      <small id="nwLabel">Sof boylik</small><strong id="nwNet"></strong>
+      <div class="nwPair"><span>Jami aktivlar<b id="nwGross"></b></span><span>Majburiyatlar<b id="nwLiability"></b></span></div>
+    </div>
+    <div class="mut" id="nwWarn"></div>
+    <details><summary>Hisob tarkibi va jamg‘armalar</summary>
+      <div id="nwBreak"></div>
+      <p class="mut">Kreditlar bo‘yicha qolgan reja summasi olinadi. U kelgusi foizlarni ham o‘z ichiga olishi mumkin. Izoh uchun kiritilgan aktivlar jamiga qo‘shilmaydi.</p>
+      <div id="nwGoals"></div>
+    </details>
+    <details id="nwEditor"><summary id="nwEditorTitle">Aktiv qo‘shish</summary>
+      <div class="row">
+        <div><label for="nwKind">Turi</label><select id="nwKind"><option value="house">Ko‘chmas mulk</option><option value="car">Avtomobil</option><option value="deposit">Omonat</option><option value="gold">Oltin</option><option value="stock">Aksiya / fond</option><option value="other">Boshqa investitsiya</option></select></div>
+        <div><label for="nwName">Nomi</label><input id="nwName" maxlength="100" placeholder="Masalan, Cobalt"></div>
+        <div><label for="nwCur">Valyuta</label><select id="nwCur"></select></div>
+        <div><label id="nwDateLabel" for="nwDate">Xarid sanasi (ixtiyoriy)</label><input type="date" id="nwDate"></div>
+      </div>
+      <div class="row">
+        <div id="nwQtyBox"><label for="nwQty" id="nwQtyLabel">Miqdor</label><input inputmode="decimal" id="nwQty"></div>
+        <div><label for="nwCost" id="nwCostLabel">Xarid narxi (ixtiyoriy)</label><input class="money" inputmode="decimal" id="nwCost"></div>
+        <div id="nwPriceBox"><label for="nwPrice" id="nwPriceLabel">Joriy bozor qiymati</label><input class="money" inputmode="decimal" id="nwPrice"></div>
+        <div id="nwRateBox"><label for="nwRate">Yillik foiz (%)</label><input inputmode="decimal" id="nwRate"></div>
+        <div id="nwEndBox"><label for="nwEnd">Omonat tugashi</label><input type="date" id="nwEnd"></div>
+      </div>
+      <label><input id="nwSkip" type="checkbox" style="width:auto"> Qiymati hisob yoki jamg‘armada bor. Faqat ma’lumot uchun saqlash</label>
+      <div id="nwPreview" role="status"></div>
+      <button id="nwSave">Saqlash</button> <button class="ghost" id="nwCancel">Bekor qilish</button>
+      <p class="mut">Bu yerda aktiv qiymati qayd etiladi. Hisobdan pul yechilmaydi. Xarid va sotuvdagi pul harakatini alohida hisobga oling. Omonat foizi oddiy usulda, yiliga 365 kun asosida taxmin qilinadi.</p>
+    </details>
+    <div class="nwCards" id="nwList"></div>
+    <div class="navHead"><h3>Oylar bo‘yicha sof boylik</h3><button class="ghost" id="nwRecord">Bugunni saqlash</button></div>
+    <div class="mut">Har oyning oxirgi saqlangan holati. O‘tgan oylar qayta hisoblanmaydi.</div>
+    <div id="nwTrend"></div>
+  </section>
   <section class="wide" id="analytics" data-tab="chart">
     <div class="aHead"><h2>Moliyaviy tahlil</h2><input id="aDate" type="date" aria-label="Tahlil uchun sana"></div>
     <div class="aTools" role="group" aria-label="Davr">
@@ -991,6 +1054,7 @@ function snapshot(before=false){
   return key;
 }
 function save(quiet){
+  if(!quiet && window._ready) recordWealth();
   const raw=JSON.stringify(S);
   if(!putLocal("xarajat_v1",raw)){
     alert("Saqlash uchun joy yetmadi. Sahifani yopishdan oldin JSON zaxira oling.");
@@ -1456,7 +1520,8 @@ $("moreOps").onclick=()=>openMobile("Menyu",[
   ["Analitika","Davrlarni solishtirish",()=>mobileJump("chart","analytics")],
   ["Kalendar","Kunlik reja",()=>mobileJump("chart","calendar")],
   ["Himoya","Savat va zaxiralar",()=>mobileJump("set","safety")],
-  ["Google Drive","Sinxronlash",()=>mobileJump("set","driveSec")]
+  ["Google Drive","Sinxronlash",()=>mobileJump("set","driveSec")],
+  ["Aktivlar","Sof boylik",()=>mobileJump("goal","wealthSec")]
 ]);
 window.addEventListener("resize",()=>{
   if(!matchMedia("(max-width:760px)").matches && $("mobileMenu").open) $("mobileMenu").close();
@@ -2582,8 +2647,9 @@ function validBackup(j){
   if(![d.exp,d.inc||[]].every(rows=>Array.isArray(rows)&&rows.every(x=>x&&(!x.fx||(fxCodes.includes(x.fx.code)&&Number.isFinite(x.fx.amount)&&x.fx.amount>0)))))return false;
   if(d.rates&&Object.entries(d.rates).some(([code,q])=>!fxCodes.includes(code)||!Number.isFinite(q?.rate)||q.rate<=0||typeof q.date!=="string"))return false;
   if(d.moves&&(!Array.isArray(d.moves)||d.moves.some(m=>m?.fromCode&&(!fxCodes.includes(m.fromCode)||!fxCodes.includes(m.toCode)||!(m.received>0&&Number.isFinite(m.received))))))return false;
-  const lists=["exp","inc","cards","bills","goals","contrib","debts","debtPays","moves","tpls"];
+  const lists=["exp","inc","cards","bills","goals","contrib","debts","debtPays","moves","tpls","assets","wealthLog"];
   if(!lists.every(k=>d[k]===undefined || (Array.isArray(d[k]) && d[k].every(r=>r&&typeof r.id==="string"&&/^[a-zA-Z0-9_-]+$/.test(r.id))))) return false;
+  if(!(d.assets||[]).every(validAsset) || !(d.wealthLog||[]).every(x=>/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&[x.net,x.gross,x.liability,x.u].every(Number.isFinite)))return false;
   if(!["exp","inc","debts","debtPays","moves","contrib"].every(k=>(d[k]||[]).every(x=>/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&Number.isFinite(x.amt)))) return false;
   if(!["paid","limits","bal"].every(k=>d[k]===undefined || (d[k]&&typeof d[k]==="object"&&!Array.isArray(d[k])))) return false;
   if(d.del!==undefined&&!Array.isArray(d.del))return false;
@@ -2752,6 +2818,8 @@ function mergeData(L, R, localWins){
   const cids = new Set(out.cards.map(c=>c.id));
   [...out.exp, ...out.inc, ...out.tpls, ...out.bills].forEach(x=>{ if (x.card && !cids.has(x.card)){ x.card = ""; x.nb = 1; } });
   out.moves = byId(L.moves||[], R.moves||[]);
+  out.assets=byId(L.assets||[],R.assets||[]);
+  out.wealthLog=byId(L.wealthLog||[],R.wealthLog||[]);
   out.rates={...(L.rates||{})};
   for(const [code,q] of Object.entries(R.rates||{})){
     if(fxCodes.includes(code)&&(!out.rates[code]||q.u>out.rates[code].u))out.rates[code]=q;
@@ -3705,6 +3773,162 @@ $("aDate").onchange=()=>{
   if(!$("aDate").value||$("aDate").value>today) $("aDate").value=today;
   renderAnalytics();
 };
+// Aktivlar alohida ro‘yxat. Qiymat o‘zgarishi tranzaksiya yaratmaydi.
+const assetNames={house:"Ko‘chmas mulk",car:"Avtomobil",deposit:"Omonat",gold:"Oltin",stock:"Aksiya / fond",other:"Boshqa investitsiya"};
+const assetUnit=kind=>kind==="gold"?"g":kind==="stock"?"dona":"";
+let assetEdit=null;
+function validAsset(a){
+  if(!a||!Object.hasOwn(assetNames,a.kind)||typeof a.name!=="string"||!a.name.trim()||!fxCodes.includes(a.cur))return false;
+  if(!Number.isFinite(a.qty)||a.qty<=0||!Number.isFinite(a.price)||a.price<0||!Number.isFinite(a.qty*a.price))return false;
+  if(a.cost!==null&&(!Number.isFinite(a.cost)||a.cost<0))return false;
+  if(typeof a.date!=="string"||typeof a.updated!=="string")return false;
+  return a.kind!=="deposit"||(a.cost>0&&a.price===a.cost&&a.qty===1&&Number.isFinite(a.rate)&&a.rate>=0&&a.date&&typeof a.end==="string"&&dayDiff(a.end,a.date)>0);
+}
+function assetValue(a){
+  const value=r2(a.qty*a.price), cost=a.cost===null?null:r2(a.qty*a.cost);
+  const interest=a.kind==="deposit"?r2(value*a.rate/100*dayDiff(a.end,a.date)/365):null;
+  return {value,cost,interest,change:cost===null?null:r2(value-cost)};
+}
+function wealthModel(){
+  const missing=new Set(), accounts=[...S.cards.map(c=>c.id),""];
+  let unknown=0;
+  function convert(v,code){
+    const rate=fxRate(code);
+    if(v&&!rate)missing.add(code);
+    return r2(v*rate);
+  }
+  const money=accounts.reduce((s,id)=>{
+    const balance=accBal(id);
+    if(balance===null){unknown++;return s;}
+    return s+convert(balance,fxCurrency(id));
+  },0);
+  const goals=S.goals.reduce((s,g)=>s+(g.skipWealth?0:convert(goalSaved(g.id),g.cur==="usd"?"USD":"UZS")),0);
+  const debts={in:0,out:0};
+  for(const d of S.debts)debts[d.dir==="in"?"in":"out"]+=convert(debtLeft(d),d.cur==="usd"?"USD":"UZS");
+  const loans=S.bills.filter(b=>!isInc(b)&&(b.total||b.count)).reduce((s,b)=>s+loanInfo(b).left,0);
+  const groups={};
+  for(const a of S.assets||[]){
+    if(a.skip)continue;
+    groups[a.kind]=(groups[a.kind]||0)+convert(assetValue(a).value,a.cur);
+  }
+  const gross=r2(money+goals+debts.out+Object.values(groups).reduce((s,v)=>s+v,0));
+  const liability=r2(loans+debts.in);
+  return {money,goals,groups,debts,loans,gross,liability,net:r2(gross-liability),unknown,missing:[...missing]};
+}
+function recordWealth(){
+  const w=wealthModel();
+  if(w.missing.length || (!S.wealthLog?.length && !Object.keys(S.bal).length && !(S.assets||[]).length && !S.goals.length && !S.debts.length && !w.loans))return false;
+  const id="nw-"+today.slice(0,7);
+  const item={id,date:today,net:w.net,gross:w.gross,liability:w.liability,partial:w.unknown>0,u:Date.now()};
+  S.wealthLog=[...(S.wealthLog||[]).filter(x=>x.id!==id),item];
+  return true;
+}
+function assetInput(){
+  const kind=$("nwKind").value, deposit=kind==="deposit", unit=assetUnit(kind);
+  const read=id=>{
+    const s=$(id).value.trim().replace(/\s/g,"").replace(",",".");
+    return /^\d+(?:\.\d+)?$/.test(s)?Number(s):NaN;
+  };
+  const cost=$("nwCost").value.trim()?read("nwCost"):null;
+  return {kind,name:$("nwName").value.trim(),cur:$("nwCur").value,date:$("nwDate").value,
+    qty:unit?read("nwQty"):1,cost,price:deposit?cost:read("nwPrice"),
+    rate:deposit?read("nwRate"):0,end:deposit?$("nwEnd").value:"",skip:$("nwSkip").checked,updated:today};
+}
+function previewAsset(){
+  const a=assetInput(), deposit=a.kind==="deposit",unit=assetUnit(a.kind);
+  $("nwQtyBox").hidden=!unit;$("nwPriceBox").hidden=deposit;
+  $("nwRateBox").hidden=$("nwEndBox").hidden=!deposit;
+  $("nwDateLabel").textContent=deposit?"Omonat ochilgan sana":"Xarid sanasi (ixtiyoriy)";
+  $("nwQtyLabel").textContent=a.kind==="gold"?"Og‘irligi (gramm)":"Miqdori (dona)";
+  $("nwCostLabel").textContent=deposit?"Omonat summasi":(unit?"1 "+unit+" xarid narxi":"Xarid narxi")+" (ixtiyoriy)";
+  $("nwPriceLabel").textContent=unit?"1 "+unit+" joriy narxi":"Joriy bozor qiymati";
+  const v=assetValue(a);
+  $("nwPreview").textContent=validAsset(a)?"Qiymat "+fxMoney(v.value,a.cur)+(deposit?" · kutilayotgan foiz "+fxMoney(v.interest,a.cur):""):"";
+}
+function openAsset(a){
+  assetEdit=a||null;
+  $("nwEditorTitle").textContent=a?"Aktivni tahrirlash":"Aktiv qo‘shish";
+  for(const field of ["Kind","Name","Cur","Date","Qty","Cost","Price","Rate","End"]){
+    const key=field.toLowerCase();
+    $("nw"+field).value=a?.[key]??({kind:"house",cur:"UZS",qty:1}[key]??"");
+  }
+  $("nwSkip").checked=!!a?.skip;
+  $("nwEditor").open=true;previewAsset();
+  $("nwEditor").scrollIntoView({block:"nearest"});
+}
+$("nwCur").innerHTML="<option>UZS</option>"+codeOptions;
+$("nwKind").value="house";$("nwCur").value="UZS";$("nwQty").value="1";
+$("nwEditor").addEventListener("input",previewAsset);
+$("nwEditor").addEventListener("change",previewAsset);
+$("nwNew").onclick=()=>openAsset();
+$("nwCancel").onclick=()=>{
+  assetEdit=null;
+  $("nwEditor").open=false;
+  $("nwEditorTitle").textContent="Aktiv qo‘shish";
+  for(const field of ["Name","Date","Cost","Price","Rate","End"])$("nw"+field).value="";
+  $("nwSkip").checked=false;$("nwQty").value="1";previewAsset();
+};
+$("nwSave").onclick=()=>{
+  const a=assetInput();
+  if(!validAsset(a)||a.date>today)return alert("Nom, qiymat va sanalarni tekshiring. Omonat muddati boshlanish sanasidan keyin bo‘lishi kerak.");
+  if(assetEdit && assetEdit.cur!==a.cur && !confirm("Valyuta almashmoqda. Summalar avtomatik aylantirilmaydi. Yangi valyutadagi qiymatlarni tekshirdingizmi?"))return;
+  if(assetEdit&&!(S.assets||[]).includes(assetEdit))return alert("Yozuv o‘zgardi. Uni qayta oching.");
+  if(assetEdit)Object.assign(assetEdit,a,{u:Date.now()});
+  else (S.assets=S.assets||[]).push({...a,id:uid(),u:Date.now()});
+  $("nwCancel").click();save();render();
+};
+$("nwRecord").onclick=()=>{
+  if(!recordWealth()) return alert("Avval hisob qoldig‘i yoki aktivni va yetishmayotgan kurslarni kiriting.");
+  save();render();toast("Sof boylik tarixi saqlandi");
+};
+function renderWealth(){
+  const w=wealthModel(), incomplete=w.unknown||w.missing.length;
+  $("nwLabel").textContent=(incomplete?"Qisman hisoblangan sof boylik":"Sof boylik")+" · "+dmy(today);
+  $("nwNet").textContent=fmt(w.net);
+  $("nwGross").textContent=fmt(w.gross);
+  $("nwLiability").textContent=fmt(w.liability);
+  $("nwWarn").textContent=[w.unknown?w.unknown+" ta hisobda qoldiq kiritilmagan.":"",w.missing.length?"Kurs yo‘q: "+w.missing.join(", ")+". Bu qiymatlar hisobga kirmadi, tarix yangilanmadi.":""].join(" ");
+  const breakdown=$("nwBreak");breakdown.replaceChildren();
+  for(const [name,value] of [["Kartalar va naqd",w.money],["Jamg‘armalar",w.goals],["Menga qaytarishadi",w.debts.out],
+    ...Object.entries(w.groups).map(([k,v])=>[assetNames[k],v]),["Kredit va muddatli to‘lovlar",-w.loans],["Men qaytaraman",-w.debts.in]]){
+    ledgerLine(breakdown,name+" · "+fmt(value));
+  }
+  const gs=$("nwGoals");gs.replaceChildren();
+  for(const g of S.goals)ledgerLine(gs,g.name+(g.skipWealth?" · chiqarilgan":" · hisobga kiritilgan"),g.skipWealth?"Hisobga qo‘shish":"Jami qiymatdan chiqarish",()=>{
+    g.skipWealth=!g.skipWealth;g.u=Date.now();save();render();
+  });
+  const list=$("nwList");list.replaceChildren();
+  for(const a of S.assets||[]){
+    const v=assetValue(a), unit=assetUnit(a.kind), rate=fxRate(a.cur);
+    const card=document.createElement("article");
+    const lines=[assetNames[a.kind]+(a.skip?" · faqat ma’lumot":""),
+      unit?a.qty+" "+unit+" × "+fxMoney(a.price,a.cur):"",
+      a.cur!=="UZS"?(rate?"≈ "+fmt(v.value*rate):"Kurs kiritilmagan"):"",
+      a.kind!=="deposit"&&v.cost!==null?"Xarid "+fxMoney(v.cost,a.cur)+" · farq "+(v.change>0?"+":"")+fxMoney(v.change,a.cur):"",
+      a.kind==="deposit"?a.rate+"% · "+dmy(a.date)+" – "+dmy(a.end)+(a.end<=today?" · muddati tugagan":""):"",
+      v.interest!==null?"Kutilgan foiz "+fxMoney(v.interest,a.cur)+" · jami "+fxMoney(v.value+v.interest,a.cur):"",
+      "Baholangan "+dmy(a.updated)];
+    card.innerHTML=`<small>${esc(lines.shift())}</small><b>${esc(a.name)}</b><strong>${esc(fxMoney(v.value,a.cur))}</strong>`+lines.filter(Boolean).map(s=>"<small>"+esc(s)+"</small>").join("");
+    const edit=document.createElement("button"),del=document.createElement("button");
+    edit.className=del.className="ghost";edit.textContent="Tahrirlash";del.textContent="O‘chirish";
+    edit.onclick=()=>openAsset(a);
+    del.onclick=()=>{
+      if(!confirm(a.name+" ro‘yxatdan olib tashlansinmi? Hisobdagi pul o‘zgarmaydi. Aktiv savatga tushmaydi."))return;
+      if(!snapshot(true))return alert("Zaxira olinmadi. O‘chirish bekor qilindi.");
+      if(assetEdit===a)$("nwCancel").click();
+      S.assets=S.assets.filter(x=>x.id!==a.id);tomb(a.id);save();render();
+    };
+    card.append(edit);card.append(del);list.append(card);
+  }
+  const log=[...(S.wealthLog||[])].sort((a,b)=>b.date.localeCompare(a.date));
+  const max=log.reduce((m,x)=>Math.max(m,Math.abs(x.net)),1);
+  $("nwTrend").innerHTML=log.map((x,i)=>{
+    const previous=log[i+1];
+    const diff=previous?r2(x.net-previous.net):0;
+    return `<div><small>${esc(dmy(x.date))}${x.partial?" · qisman":""}</small><i style="background:var(--${x.net<0?"red":"green"});width:${100*Math.abs(x.net)/max}%"></i><b>${fmt(x.net)}</b>${previous?"<small>"+(diff>0?"+":"")+fmt(diff)+"</small>":""}</div>`;
+  }).join("")||"Birinchi holatni saqlash uchun «Bugunni saqlash»ni bosing.";
+}
+previewAsset();
 function render(){
   renderAnalytics();
   renderSafety();
@@ -3771,7 +3995,7 @@ function render(){
   renderBills(); if (SCHED) renderSched();
   renderDebtLog(ym); renderDebts(); renderRate(); renderBal(); renderForecast(); renderTpls();
   $("payDot").hidden = $("billWarn").style.display === "none" && $("debtWarn").style.display === "none";
-  renderGoals();
+  renderGoals();renderWealth();
 }
 render();
 window._ready = true;
